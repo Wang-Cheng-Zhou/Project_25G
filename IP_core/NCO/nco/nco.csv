@@ -1,0 +1,21 @@
+# system info nco on 2026.05.30.23:30:58
+system_info:
+name,value
+DEVICE,EP4CE22F17C6
+DEVICE_FAMILY,Cyclone IV E
+GENERATION_ID,1780155041
+#
+#
+# Files generated for nco on 2026.05.30.23:30:58
+files:
+filepath,kind,attributes,module,is_top
+simulation/nco.v,VERILOG,,nco,true
+simulation/submodules/nco_nco_ii_0_sin.hex,HEX,,nco_nco_ii_0,false
+simulation/submodules/nco_nco_ii_0_cos.hex,HEX,,nco_nco_ii_0,false
+simulation/submodules/nco_nco_ii_0_tb.vhd,OTHER,,nco_nco_ii_0,false
+simulation/submodules/nco_nco_ii_0.vo,VERILOG,,nco_nco_ii_0,false
+#
+# Map from instance-path to kind of module
+instances:
+instancePath,module
+nco.nco_ii_0,nco_nco_ii_0

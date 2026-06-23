@@ -1,0 +1,83 @@
+// ==========================================================
+// 顶层模块：FFT采集 + 频域增益校正
+// 功能：FFT运算/峰值检测 → 直接读取FFT内部RAM → 增益校正 → 输出结果
+// 说明：fft_ram_ctrl 代码100%不修改，freq_domain_gain直接复用FFT RAM
+// ==========================================================
+module top_fft_gain (
+    // 系统时钟与复位
+    input               clk_204k,          // 204800Hz 系统时钟
+    input               sys_rst_n_ext,     // 外部异步复位（低有效）
+    
+    // ADC 数据输入
+    input  signed [13:0] adc_data,         // 14位ADC采样数据
+    
+    // 峰值频率输出
+    output [31:0]       freq_out,          // 峰值频率(Hz)
+    output              freq_valid,        // 频率有效标志
+    
+    // IFFT 读取校正后数据接口
+    input               result_rd_en,      // 结果RAM读使能
+    input  [9:0]        result_rd_addr,    // 结果RAM读地址
+    output signed [13:0] result_real_out,   // 校正后实部
+    output signed [13:0] result_imag_out,   // 校正后虚部
+    
+    // 增益处理完成标志（触发IFFT）
+    output              mult_done         
+);
+
+// ===================== 模块间互联信号 =====================
+wire               sys_rst_n_sync;    // 同步复位
+wire               ram_write_allow;   // FFT RAM写入标志
+wire               ram_rd_en;         // FFT RAM读使能
+wire [9:0]         ram_rd_addr;       // FFT RAM读地址
+wire signed [13:0] ram_real_out;      // FFT RAM实部输出
+wire signed [13:0] ram_imag_out;      // FFT RAM虚部输出
+
+// ==========================================================
+// 例化1：FFT峰值检测与RAM控制模块（代码完全不变）
+// ==========================================================
+fft_ram_ctrl u_fft_ram_ctrl (
+    .clk_204k        (clk_204k),
+    .sys_rst_n_ext   (sys_rst_n_ext),
+    .adc_data        (adc_data),
+    .freq_out        (freq_out),
+    .result_valid    (freq_valid),
+
+    // RAM 读接口：直连增益模块
+    .ram_rd_en       (ram_rd_en),
+    .ram_rd_addr     (ram_rd_addr),
+    .ram_real_out    (ram_real_out),
+    .ram_imag_out    (ram_imag_out),
+
+    // 控制接口
+    .ram_write_allow (ram_write_allow),
+    .sys_rst_n_sync  (sys_rst_n_sync),
+    .fft_exp         (),                  // 未使用可悬空
+    .fft_exp_valid   ()                   // 未使用可悬空
+);
+
+// ==========================================================
+// 例化2：频域增益校正模块（直接读取FFT RAM）
+// ==========================================================
+freq_domain_gain u_freq_gain (
+    .clk_204k        (clk_204k),
+    .sys_rst_n_sync  (sys_rst_n_sync),
+
+    // 直接读取FFT模块的RAM
+    .ram_rd_en       (ram_rd_en),
+    .ram_rd_addr     (ram_rd_addr),
+    .ram_real_out    (ram_real_out),
+    .ram_imag_out    (ram_imag_out),
+    .ram_write_allow (ram_write_allow),
+
+    // IFFT 读取结果接口
+    .result_rd_en    (result_rd_en),
+    .result_rd_addr  (result_rd_addr),
+    .result_real_out (result_real_out),
+    .result_imag_out (result_imag_out),
+
+    // 处理完成标志
+    .mult_done       (mult_done)
+);
+
+endmodule

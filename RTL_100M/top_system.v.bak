@@ -1,0 +1,157 @@
+// ==========================================================
+// FFT-IFFT信号处理系统顶层模块
+// 工作模式：
+// 1. 扫频校准模式：复位自动启动，ADC/DAC连接到增益校准模块，增益RAM只写
+// 2. 正常处理模式：校准完成后自动切换，ADC采集信号，DAC输出处理结果
+// 特点：不修改任何子模块代码，仅通过顶层多路选择实现模式切换
+// ==========================================================
+module top_system (
+    // 系统时钟与复位
+    input               clk_50m,        // 50MHz系统时钟（NCO/ADC/DAC共用）
+    input               clk_204k,       // 204.8kHz信号处理时钟
+    input               sys_rst_n,      // 全局复位（低有效，按下自动开始校准）
+    
+    // 外部硬件接口
+    input  signed [13:0] adc_data,      // 14位ADC输入
+    output signed [13:0] dac_data       // 14位DAC输出
+);
+
+// ===================== 内部信号定义 =====================
+// 模式控制信号
+wire calib_done;
+wire calib_busy;
+reg calib_done_sync1;
+reg calib_done_sync2;  // 跨时钟域同步后的校准完成信号
+
+// ADC/DAC多路选择信号
+wire signed [13:0] dac_data_calib;    // 校准模式DAC输出
+wire signed [19:0] dac_data_process;  // 正常模式DAC输出（20位）
+
+// 子模块间连接信号
+// FFT RAM控制模块输出
+wire [31:0] freq_out;
+wire result_valid;
+wire signed [13:0] fft_ram_real_out;
+wire signed [13:0] fft_ram_imag_out;
+wire ram_write_allow;
+wire sys_rst_n_sync;
+wire [5:0] fft_exp;
+wire fft_exp_valid;
+
+// 频域增益校正模块输出
+wire signed [13:0] gain_data_out;
+wire signed [13:0] result_ram_real_out;
+wire signed [13:0] result_ram_imag_out;
+wire mult_done;
+
+// IFFT读取控制模块输出
+wire ifft_busy;
+wire ifft_done;
+wire signed [19:0] ifft_real_out;
+wire signed [19:0] ifft_imag_out;
+wire ifft_valid;
+
+// ===================== 跨时钟域信号同步 =====================
+// 将50MHz域的calib_done同步到204.8kHz域
+always @(posedge clk_204k or negedge sys_rst_n) begin
+    if (!sys_rst_n) begin
+        calib_done_sync1 <= 1'b0;
+        calib_done_sync2 <= 1'b0;
+    end else begin
+        calib_done_sync1 <= calib_done;
+        calib_done_sync2 <= calib_done_sync1;
+    end
+end
+
+// ===================== ADC输入多路选择 =====================
+// 校准模式：ADC连接到增益校准模块
+// 正常模式：ADC连接到FFT模块
+wire signed [13:0] adc_data_calib = calib_busy ? adc_data : 14'sd0;
+wire signed [13:0] adc_data_fft = calib_done_sync2 ? adc_data : 14'sd0;
+
+// ===================== DAC输出多路选择 =====================
+// 校准模式：DAC输出NCO扫频信号
+// 正常模式：DAC输出IFFT处理后的时域信号（20位转14位，直接截取高14位）
+assign dac_data = calib_busy ? dac_data_calib : dac_data_process[19:6];
+
+// ===================== 子模块实例化 =====================
+
+// 1. 全自动增益校准系统
+gain_calibration u_gain_calibration (
+    .clk_50m(clk_50m),
+    .sys_rst_n(sys_rst_n),
+    .calib_start(1'b0),  // 仅使用复位自动启动，手动启动悬空
+    .calib_done(calib_done),
+    .calib_busy(calib_busy),
+    .current_freq_index(),  // 调试用，悬空
+    .adc_data(adc_data_calib),
+    .dac_data(dac_data_calib),
+    .gain_rd_addr(10'd0),  // 校准阶段禁止外部读取，读地址固定为0
+    .gain_data_out(gain_data_out)
+);
+
+// 2. FFT峰值检测与RAM控制模块
+fft_ram_ctrl u_fft_ram_ctrl (
+    .clk_204k(clk_204k),
+    .sys_rst_n_ext(sys_rst_n),
+    .adc_data(adc_data_fft),
+    .freq_out(freq_out),
+    .result_valid(result_valid),
+    .ram_rd_en(1'b0),  // 本系统中FFT RAM仅由freq_domain_gain读取
+    .ram_rd_addr(10'd0),
+    .ram_real_out(fft_ram_real_out),
+    .ram_imag_out(fft_ram_imag_out),
+    .ram_write_allow(ram_write_allow),
+    .sys_rst_n_sync(sys_rst_n_sync),
+    .fft_exp(fft_exp),
+    .fft_exp_valid(fft_exp_valid)
+);
+
+// 3. 独立频域增益校正模块
+freq_domain_gain u_freq_domain_gain (
+    .clk_204k(clk_204k),
+    .sys_rst_n_sync(sys_rst_n_sync),
+    .ram_rd_en(),  // 内部产生，无需外部连接
+    .ram_rd_addr(),  // 内部产生，无需外部连接
+    .ram_real_out(fft_ram_real_out),
+    .ram_imag_out(fft_ram_imag_out),
+    .ram_write_allow(ram_write_allow),
+    .gain_data_in(gain_data_out),
+    .gain_rd_addr(),  // 内部产生，无需外部连接
+    .result_rd_en(1'b0),  // 结果RAM仅由ifft_reader读取
+    .result_rd_addr(10'd0),
+    .result_real_out(result_ram_real_out),
+    .result_imag_out(result_ram_imag_out),
+    .mult_done(mult_done)
+);
+
+// 4. IFFT数据读取与逆变换控制模块
+ifft_reader u_ifft_reader (
+    .clk_204k(clk_204k),
+    .sys_rst_n_sync(sys_rst_n_sync),
+    .ram_rd_en(),  // 内部产生，无需外部连接
+    .ram_rd_addr(),  // 内部产生，无需外部连接
+    .ram_real_out(result_ram_real_out),
+    .ram_imag_out(result_ram_imag_out),
+    .mult_done(mult_done),
+    .fft_exp(fft_exp),
+    .fft_exp_valid(fft_exp_valid),
+    .ifft_busy(ifft_busy),
+    .ifft_done(ifft_done),
+    .ifft_real_out(ifft_real_out),
+    .ifft_imag_out(ifft_imag_out),
+    .ifft_valid(ifft_valid)
+);
+
+// 5. IFFT实部存储 + 单周期波形循环输出
+ifft_ram_loop u_ifft_ram_loop (
+    .clk_204k(clk_204k),
+    .sys_rst_n_sync(sys_rst_n_sync),
+    .ifft_valid(ifft_valid),
+    .ifft_real_out(ifft_real_out),
+    .freq_out(freq_out),
+    .freq_valid(result_valid),
+    .continuous_signal(dac_data_process)
+);
+
+endmodule

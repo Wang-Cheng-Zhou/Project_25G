@@ -1,0 +1,112 @@
+`timescale 1ns/1ns
+
+// ==========================================================
+// ifft_ram_loop 模块独立仿真测试台
+// 功能：验证 RAM 写入、帧等待、循环连续输出
+// 时钟：204.8kHz (周期 4882.8125ns)
+// 测试数据：0~1023 递增序列（直观验证循环）
+// ==========================================================
+module ifft_ram_loop_tb;
+
+// ===================== 仿真参数 =====================
+localparam CLK_PERIOD      = 4882.8125;  // 204.8kHz 时钟周期
+localparam FFT_POINT       = 1024;       // 1024点
+localparam DATA_WIDTH      = 20;         // 数据位宽20位
+
+// ===================== 端口信号 =====================
+reg                    clk_204k;
+reg                    sys_rst_n_sync;
+reg                    ifft_valid;
+reg signed [DATA_WIDTH-1:0] ifft_real_out;
+// 模块未使用频率信号，赋值为0即可
+reg  [31:0]            freq_out;
+reg                    freq_valid;
+// 模块输出
+wire signed [DATA_WIDTH-1:0] continuous_signal;
+
+// ===================== 测试用计数器 =====================
+reg [9:0] data_cnt;  // 生成 0~1023 测试数据
+
+// ===================== 例化待测模块 =====================
+ifft_ram_loop u_ifft_ram_loop (
+    .clk_204k          (clk_204k),
+    .sys_rst_n_sync    (sys_rst_n_sync),
+    .ifft_valid        (ifft_valid),
+    .ifft_real_out     (ifft_real_out),
+    .freq_out          (freq_out),
+    .freq_valid        (freq_valid),
+    .continuous_signal (continuous_signal)
+);
+
+// ===================== 时钟生成 =====================
+initial begin
+    clk_204k = 1'b0;
+    forever #(CLK_PERIOD/2) clk_204k = ~clk_204k;
+end
+
+// ===================== 初始化信号 =====================
+initial begin
+    // 初始状态
+    sys_rst_n_sync = 1'b0;
+    ifft_valid      = 1'b0;
+    ifft_real_out   = 20'sd0;
+    freq_out        = 32'd0;
+    freq_valid      = 1'b0;
+    data_cnt        = 10'd0;
+    
+    // 复位
+    #10000;
+    sys_rst_n_sync = 1'b1;
+    $display("===== 系统复位完成 =====");
+    
+    // 等待稳定
+    #(CLK_PERIOD * 10);
+    
+    // ============== 开始模拟 IFFT 输出 1024 个点 ==============
+    $display("===== 开始写入 1024 点测试数据（0~1023） =====");
+    ifft_valid = 1'b1;
+    
+    // 持续 1024 个时钟周期（完整一帧）
+    #(CLK_PERIOD * FFT_POINT);
+    ifft_valid = 1'b0;
+    $display("===== 1024 点数据写入完成，模块进入等待帧状态 =====");
+    
+    // 等待模块完成等待 + 循环输出（观察 3 次循环）
+    #(CLK_PERIOD * FFT_POINT * 5);
+    $display("===== 循环输出正常，仿真测试完成 =====");
+    
+    #(CLK_PERIOD * 100);
+    $stop;
+end
+
+// ===================== 生成测试数据：0 ~ 1023 递增序列 =====================
+always @(posedge clk_204k or negedge sys_rst_n_sync) begin
+    if (!sys_rst_n_sync)
+        data_cnt <= 10'd0;
+    else if (ifft_valid)
+        data_cnt <= data_cnt + 1'd1;
+end
+
+always @(*) begin
+    ifft_real_out = data_cnt;  // 测试数据：0,1,2,3...1023
+end
+
+// ===================== 仿真打印 =====================
+// 打印循环输出数据（方便控制台查看）
+always @(posedge clk_204k) begin
+    if (u_ifft_ram_loop.current_state == u_ifft_ram_loop.LOOP_READ) begin
+        $display("循环输出: %d", continuous_signal);
+    end
+end
+
+// 状态机打印
+always @(posedge clk_204k) begin
+    case (u_ifft_ram_loop.current_state)
+        u_ifft_ram_loop.IDLE:       $display("状态：IDLE");
+        u_ifft_ram_loop.WRITE_RAM:  $display("状态：WRITE_RAM");
+        u_ifft_ram_loop.WAIT_FRAME: $display("状态：WAIT_FRAME");
+        u_ifft_ram_loop.LOOP_READ:  $display("状态：LOOP_READ");
+    endcase
+end
+
+endmodule

@@ -1,0 +1,342 @@
+m255
+K4
+z2
+13
+!s112 1.1
+!i10d 8192
+!i10e 25
+!i10f 100
+cModel Technology
+Z0 dD:/altera/Project_25G/simulation/modelsim
+vdsp_fpga_top
+Z1 !s110 1780555056
+!i10b 1
+!s100 V4NM1L@IO854f<YO1S>Hg0
+IUc4bcgC>eWBMK@UcGU@F03
+Z2 V`JN@9S9cnhjKRR_L]QIcM3
+R0
+w1780554899
+8D:/altera/Project_25G/dsp_fpga_top.v
+FD:/altera/Project_25G/dsp_fpga_top.v
+L0 8
+Z3 OV;L;10.3d;59
+r1
+!s85 0
+31
+!s108 1780555056.161000
+!s107 D:/altera/Project_25G/dsp_fpga_top.v|
+!s90 -reportprogress|300|-vlog01compat|-work|work|+incdir+D:/altera/Project_25G|D:/altera/Project_25G/dsp_fpga_top.v|
+!i113 1
+Z4 o-vlog01compat -work work
+!s92 -vlog01compat -work work +incdir+D:/altera/Project_25G
+vdsp_top
+Z5 !s110 1780555055
+!i10b 1
+!s100 j8b>E?<LkAGl8K957[?e[3
+I3cVKF7ohlF7]gMjO85LzS1
+R2
+R0
+w1780551711
+8D:/altera/Project_25G/RTL_FFT/top/dsp_top.v
+FD:/altera/Project_25G/RTL_FFT/top/dsp_top.v
+L0 7
+R3
+r1
+!s85 0
+31
+!s108 1780555055.978000
+!s107 D:/altera/Project_25G/RTL_FFT/top/dsp_top.v|
+!s90 -reportprogress|300|-vlog01compat|-work|work|+incdir+D:/altera/Project_25G/RTL_FFT/top|D:/altera/Project_25G/RTL_FFT/top/dsp_top.v|
+!i113 1
+R4
+!s92 -vlog01compat -work work +incdir+D:/altera/Project_25G/RTL_FFT/top
+vdsp_top_tb
+R1
+!i10b 1
+!s100 C:z9KBo0gX;H26C[bIKdo0
+I6d8;K@:3cAam6KK4D?Z`c0
+R2
+R0
+w1780472190
+8D:/altera/Project_25G/RTL_FFT/modelsim/dsp_top_tb.v
+FD:/altera/Project_25G/RTL_FFT/modelsim/dsp_top_tb.v
+L0 5
+R3
+r1
+!s85 0
+31
+!s108 1780555056.335000
+!s107 D:/altera/Project_25G/RTL_FFT/modelsim/dsp_top_tb.v|
+!s90 -reportprogress|300|-vlog01compat|-work|work|+incdir+D:/altera/Project_25G/RTL_FFT/modelsim|D:/altera/Project_25G/RTL_FFT/modelsim/dsp_top_tb.v|
+!i113 1
+R4
+!s92 -vlog01compat -work work +incdir+D:/altera/Project_25G/RTL_FFT/modelsim
+vfft
+!s110 1780555054
+!i10b 1
+!s100 4ORIGN=JBM@B>bN2HWhkQ0
+I9ENAP9VYmZOWI5>iFGoVA2
+R2
+R0
+w1779688965
+8D:/altera/Project_25G/IP_core/FFT/fft/simulation/fft.v
+FD:/altera/Project_25G/IP_core/FFT/fft/simulation/fft.v
+L0 6
+R3
+r1
+!s85 0
+31
+!s108 1780555054.863000
+!s107 D:/altera/Project_25G/IP_core/FFT/fft/simulation/fft.v|
+!s90 -reportprogress|300|D:/altera/Project_25G/IP_core/FFT/fft/simulation/fft.v|
+!i113 1
+vfft_ram_ctrl
+R5
+!i10b 1
+!s100 SKFN4QNI^Hj`4k:EGn>CN0
+IDf=:2mU_=KeVz4HW06@i11
+R2
+R0
+w1780226881
+8D:/altera/Project_25G/RTL_FFT/fft_ram_ctrl.v
+FD:/altera/Project_25G/RTL_FFT/fft_ram_ctrl.v
+L0 8
+R3
+r1
+!s85 0
+31
+!s108 1780555055.333000
+!s107 D:/altera/Project_25G/RTL_FFT/fft_ram_ctrl.v|
+!s90 -reportprogress|300|-vlog01compat|-work|work|+incdir+D:/altera/Project_25G/RTL_FFT|D:/altera/Project_25G/RTL_FFT/fft_ram_ctrl.v|
+!i113 1
+R4
+Z6 !s92 -vlog01compat -work work +incdir+D:/altera/Project_25G/RTL_FFT
+vfreq_domain_gain
+R5
+!i10b 1
+!s100 X^I7c];j[bk:7V=aKN4h81
+IGl<11XiUmOEHXB91aO[e>2
+R2
+R0
+Z7 w1780198152
+8D:/altera/Project_25G/RTL_FFT/freq_domain_gain.v
+FD:/altera/Project_25G/RTL_FFT/freq_domain_gain.v
+Z8 L0 10
+R3
+r1
+!s85 0
+31
+!s108 1780555055.517000
+!s107 D:/altera/Project_25G/RTL_FFT/freq_domain_gain.v|
+!s90 -reportprogress|300|-vlog01compat|-work|work|+incdir+D:/altera/Project_25G/RTL_FFT|D:/altera/Project_25G/RTL_FFT/freq_domain_gain.v|
+!i113 1
+R4
+R6
+vifft_ram_loop
+R5
+!i10b 1
+!s100 QkbkaK]>DonLPSK5:7G@60
+I:kaZagN=`bm4jng8bm?Rh0
+R2
+R0
+R7
+8D:/altera/Project_25G/RTL_FFT/ifft_ram_loop.v
+FD:/altera/Project_25G/RTL_FFT/ifft_ram_loop.v
+R8
+R3
+r1
+!s85 0
+31
+!s108 1780555055.794000
+!s107 D:/altera/Project_25G/RTL_FFT/ifft_ram_loop.v|
+!s90 -reportprogress|300|-vlog01compat|-work|work|+incdir+D:/altera/Project_25G/RTL_FFT|D:/altera/Project_25G/RTL_FFT/ifft_ram_loop.v|
+!i113 1
+R4
+R6
+vifft_reader
+R5
+!i10b 1
+!s100 916NIIU9PBRd5[[C^E]B^0
+IciZ<c?_lhX;TNOFEcS?5>3
+R2
+R0
+w1780228266
+8D:/altera/Project_25G/RTL_FFT/ifft_reader.v
+FD:/altera/Project_25G/RTL_FFT/ifft_reader.v
+L0 7
+R3
+r1
+!s85 0
+31
+!s108 1780555055.609000
+!s107 D:/altera/Project_25G/RTL_FFT/ifft_reader.v|
+!s90 -reportprogress|300|-vlog01compat|-work|work|+incdir+D:/altera/Project_25G/RTL_FFT|D:/altera/Project_25G/RTL_FFT/ifft_reader.v|
+!i113 1
+R4
+R6
+vmult
+R5
+!i10b 1
+!s100 ld@3_GeDF?5WZ>?7gDd1i2
+IiiN>c;fLaaB:BP6X5kO`E3
+R2
+R0
+w1779796697
+8D:/altera/Project_25G/IP_core/MULT/mult.v
+FD:/altera/Project_25G/IP_core/MULT/mult.v
+Z9 L0 40
+R3
+r1
+!s85 0
+31
+!s108 1780555055.425000
+!s107 D:/altera/Project_25G/IP_core/MULT/mult.v|
+!s90 -reportprogress|300|-vlog01compat|-work|work|+incdir+D:/altera/Project_25G/IP_core/MULT|D:/altera/Project_25G/IP_core/MULT/mult.v|
+!i113 1
+R4
+!s92 -vlog01compat -work work +incdir+D:/altera/Project_25G/IP_core/MULT
+vmult_fft
+R5
+!i10b 1
+!s100 Lo[`a`Q2C0bHN>[GJGNh[1
+I6P[8AQN>jMe`mN2Ko@Yf52
+R2
+R0
+w1779958461
+8D:/altera/Project_25G/IP_core/FFT_MULT/mult_fft.v
+FD:/altera/Project_25G/IP_core/FFT_MULT/mult_fft.v
+R9
+R3
+r1
+!s85 0
+31
+!s108 1780555055.886000
+!s107 D:/altera/Project_25G/IP_core/FFT_MULT/mult_fft.v|
+!s90 -reportprogress|300|-vlog01compat|-work|work|+incdir+D:/altera/Project_25G/IP_core/FFT_MULT|D:/altera/Project_25G/IP_core/FFT_MULT/mult_fft.v|
+!i113 1
+R4
+!s92 -vlog01compat -work work +incdir+D:/altera/Project_25G/IP_core/FFT_MULT
+vnco
+R5
+!i10b 1
+!s100 e22MCi9k3G72^4z2O9HRD1
+IzCd`0Bkz0Aga?okiO5K:Z1
+R2
+R0
+w1780155042
+8D:/altera/Project_25G/IP_core/NCO/nco/simulation/nco.v
+FD:/altera/Project_25G/IP_core/NCO/nco/simulation/nco.v
+L0 6
+R3
+r1
+!s85 0
+31
+!s108 1780555055.068000
+!s107 D:/altera/Project_25G/IP_core/NCO/nco/simulation/nco.v|
+!s90 -reportprogress|300|D:/altera/Project_25G/IP_core/NCO/nco/simulation/nco.v|
+!i113 1
+vpll
+R5
+!i10b 1
+!s100 6g46[zR>Oz;fMY4PM9_b?2
+IkF?>@ZX7hZCRJRB2X1BPE1
+R2
+R0
+w1780155236
+8D:/altera/Project_25G/IP_core/PLL/pll.v
+FD:/altera/Project_25G/IP_core/PLL/pll.v
+R9
+R3
+r1
+!s85 0
+31
+!s108 1780555055.159000
+!s107 D:/altera/Project_25G/IP_core/PLL/pll.v|
+!s90 -reportprogress|300|-vlog01compat|-work|work|+incdir+D:/altera/Project_25G/IP_core/PLL|D:/altera/Project_25G/IP_core/PLL/pll.v|
+!i113 1
+R4
+!s92 -vlog01compat -work work +incdir+D:/altera/Project_25G/IP_core/PLL
+vpll_altpll
+R1
+!i10b 1
+!s100 DCK<<ZkUW]6;oQJ[FJ9;n0
+IT:S`OBmW:;VI4@^W;CAnN2
+R2
+R0
+w1780229946
+8D:/altera/Project_25G/db/pll_altpll.v
+FD:/altera/Project_25G/db/pll_altpll.v
+L0 30
+R3
+r1
+!s85 0
+31
+!s108 1780555056.244000
+!s107 D:/altera/Project_25G/db/pll_altpll.v|
+!s90 -reportprogress|300|-vlog01compat|-work|work|+incdir+D:/altera/Project_25G/db|D:/altera/Project_25G/db/pll_altpll.v|
+!i113 1
+R4
+!s92 -vlog01compat -work work +incdir+D:/altera/Project_25G/db
+vram_fft
+R5
+!i10b 1
+!s100 O@[O[I0R:5k]c^PZP7>2C0
+IzkA[3=iCSKI0<[J64ko6J2
+R2
+R0
+w1779955490
+8D:/altera/Project_25G/IP_core/RAM_FFT/ram_fft.v
+FD:/altera/Project_25G/IP_core/RAM_FFT/ram_fft.v
+R9
+R3
+r1
+!s85 0
+31
+!s108 1780555055.242000
+!s107 D:/altera/Project_25G/IP_core/RAM_FFT/ram_fft.v|
+!s90 -reportprogress|300|-vlog01compat|-work|work|+incdir+D:/altera/Project_25G/IP_core/RAM_FFT|D:/altera/Project_25G/IP_core/RAM_FFT/ram_fft.v|
+!i113 1
+R4
+!s92 -vlog01compat -work work +incdir+D:/altera/Project_25G/IP_core/RAM_FFT
+vram_ifft
+R5
+!i10b 1
+!s100 k=Cd9B@2SYjh8i9PgiHQ;2
+IgFgiU4ozDN;n80bdSBDl=3
+R2
+R0
+w1779955501
+8D:/altera/Project_25G/IP_core/RAM_IFFT/ram_ifft.v
+FD:/altera/Project_25G/IP_core/RAM_IFFT/ram_ifft.v
+R9
+R3
+r1
+!s85 0
+31
+!s108 1780555055.702000
+!s107 D:/altera/Project_25G/IP_core/RAM_IFFT/ram_ifft.v|
+!s90 -reportprogress|300|-vlog01compat|-work|work|+incdir+D:/altera/Project_25G/IP_core/RAM_IFFT|D:/altera/Project_25G/IP_core/RAM_IFFT/ram_ifft.v|
+!i113 1
+R4
+!s92 -vlog01compat -work work +incdir+D:/altera/Project_25G/IP_core/RAM_IFFT
+vrom
+R1
+!i10b 1
+!s100 4K_;;GM3E^HB`ko7hcQDd1
+IXKI>RY15<B4olNZFiEkdV2
+R2
+R0
+w1780469130
+8D:/altera/Project_25G/IP_core/ROM/rom.v
+FD:/altera/Project_25G/IP_core/ROM/rom.v
+R9
+R3
+r1
+!s85 0
+31
+!s108 1780555056.069000
+!s107 D:/altera/Project_25G/IP_core/ROM/rom.v|
+!s90 -reportprogress|300|-vlog01compat|-work|work|+incdir+D:/altera/Project_25G/IP_core/ROM|D:/altera/Project_25G/IP_core/ROM/rom.v|
+!i113 1
+R4
+!s92 -vlog01compat -work work +incdir+D:/altera/Project_25G/IP_core/ROM

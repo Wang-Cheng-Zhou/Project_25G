@@ -1,0 +1,185 @@
+// ==========================================================
+// IFFT时域数据存储与循环连续输出模块
+// ✅ 修正：适配204.8kHz系统时钟 | 204.8kHz采样率 | 1024点FFT/IFFT
+// 功能：
+// 1. 检测ifft_valid上升沿，自动写入1024点IFFT时域数据到RAM
+// 2. 写入完成后等待一帧（1024个时钟周期）
+// 3. 循环输出RAM数据，每个采样点持续1个时钟周期（匹配204.8kHz时钟）
+// 4. 频率变化时自动更新RAM，输出新波形
+// ==========================================================
+module ifft_ram_loop (
+    // 系统时钟与复位（与IFFT同频同域）
+    input               clk_204k,         // ✅ 修正：系统时钟204.8kHz
+    input               sys_rst_n_sync,   // 同步复位（低有效）
+    
+    // 连接IFFT模块输出
+    input               ifft_valid,       // IFFT数据有效标志（持续1024周期）
+    input  signed [19:0] ifft_real_out,   // IFFT实部输出（20位）
+    input  signed [19:0] ifft_imag_out,   // IFFT虚部输出（预留，未使用）
+    
+    // 连接FFT模块频率输出（预留自适应扩展）
+    input  [31:0]       freq_out,         // FFT测得的信号频率
+    input               freq_valid,       // 频率有效标志
+    
+    // 连续时域信号输出（给二次FFT或DAC）
+    output reg signed [19:0] continuous_real_out,
+    output reg signed [19:0] continuous_imag_out,
+    
+    // 完全匹配你提供的ram_ifft IP核接口
+    output reg          wren_sig,         // RAM写使能（高有效）
+    output reg [9:0]    address_sig,      // RAM地址总线（10位=1024深度）
+    output reg signed [19:0] data_sig,    // RAM写数据总线（20位）
+    input  signed [19:0] q_sig            // RAM读数据总线（20位）
+);
+
+// ===================== 核心参数配置（✅ 204.8kHz时钟专用） =====================
+localparam FFT_POINT      = 10'd1024;  // FFT/IFFT变换点数
+localparam WAIT_FRAME_CNT = 32'd1024;  // 写入完成后等待1024个时钟周期（一帧）
+// ✅ 修正：系统时钟=采样率=204.8kHz，每个采样点持续1个时钟周期
+localparam POINT_DURATION = 32'd1;     // 每个RAM点持续1个时钟周期
+
+// ===================== 状态机定义 =====================
+localparam IDLE       = 2'd0;  // 空闲，等待新的IFFT帧
+localparam WRITE_RAM  = 2'd1;  // 写入RAM状态
+localparam WAIT_FRAME = 2'd2;  // 写入完成后等待一帧
+localparam LOOP_READ  = 2'd3;  // 循环读取RAM，输出连续信号
+
+reg [1:0] current_state;
+
+// ===================== 内部计数器与寄存器 =====================
+reg [9:0]  wr_addr;          // RAM写地址计数器（0~1023）
+reg [31:0] wait_cnt;         // 等待帧计数器
+reg [9:0]  rd_addr;          // RAM读地址计数器（0~1023循环）
+
+// IFFT有效信号上升沿检测（用于检测新帧）
+reg ifft_valid_d1;
+wire ifft_valid_posedge;
+assign ifft_valid_posedge = ifft_valid && !ifft_valid_d1;
+
+// ===================== 主状态机逻辑 =====================
+always @(posedge clk_204k or negedge sys_rst_n_sync) begin
+    if (!sys_rst_n_sync) begin
+        // 全局复位
+        current_state       <= IDLE;
+        ifft_valid_d1       <= 1'b0;
+        wr_addr             <= 10'd0;
+        wait_cnt            <= 32'd0;
+        rd_addr             <= 10'd0;
+        wren_sig            <= 1'b0;
+        address_sig         <= 10'd0;
+        data_sig            <= 20'sd0;
+        continuous_real_out <= 20'sd0;
+        continuous_imag_out <= 20'sd0;
+    end 
+    else begin
+        // 同步打拍，检测上升沿
+        ifft_valid_d1 <= ifft_valid;
+        
+        // 最高优先级：检测到新的IFFT帧，中断当前操作，重新写入
+        if (ifft_valid_posedge && current_state != WRITE_RAM) begin
+            current_state <= IDLE;
+            wr_addr       <= 10'd0;
+            wait_cnt      <= 32'd0;
+            rd_addr       <= 10'd0;
+            wren_sig      <= 1'b0;
+        end
+        else begin
+            case (current_state)
+                // ==================================================
+                // IDLE：等待IFFT有效信号，准备写入RAM
+                // ==================================================
+                IDLE: begin
+                    wren_sig <= 1'b0;
+                    wr_addr  <= 10'd0;
+                    wait_cnt <= 32'd0;
+                    rd_addr  <= 10'd0;
+                    
+                    // 检测到IFFT数据有效，立即开始写入第一个点
+                    if (ifft_valid) begin
+                        current_state <= WRITE_RAM;
+                        wren_sig      <= 1'b1;
+                        address_sig   <= 10'd0;
+                        data_sig      <= ifft_real_out;
+                        wr_addr       <= 10'd1;
+                    end
+                end
+                
+                // ==================================================
+                // WRITE_RAM：连续写入1024点IFFT数据到RAM
+                // ==================================================
+                WRITE_RAM: begin
+                    if (ifft_valid) begin
+                        // 写入当前地址的数据
+                        wren_sig    <= 1'b1;
+                        address_sig <= wr_addr;
+                        data_sig    <= ifft_real_out;
+                        
+                        // 写地址自增
+                        if (wr_addr < FFT_POINT - 1'd1) begin
+                            wr_addr <= wr_addr + 1'd1;
+                        end 
+                        // 最后一个点写入完成，进入等待状态
+                        else begin
+                            wr_addr       <= 10'd0;
+                            wren_sig      <= 1'b0;
+                            current_state <= WAIT_FRAME;
+                        end
+                    end 
+                    // 异常情况：IFFT输出提前结束，返回空闲
+                    else begin
+                        current_state <= IDLE;
+                        wren_sig      <= 1'b0;
+                    end
+                end
+                
+                // ==================================================
+                // WAIT_FRAME：写入完成后等待一帧，稳定数据
+                // ==================================================
+                WAIT_FRAME: begin
+                    wren_sig <= 1'b0;
+                    
+                    if (wait_cnt < WAIT_FRAME_CNT - 1'd1) begin
+                        wait_cnt <= wait_cnt + 1'd1;
+                    end 
+                    // 等待完成，进入循环输出状态
+                    else begin
+                        wait_cnt            <= 32'd0;
+                        rd_addr             <= 10'd0;
+                        address_sig         <= 10'd0; // 预加载第一个读地址
+                        current_state       <= LOOP_READ;
+                    end
+                end
+                
+                // ==================================================
+                // LOOP_READ：循环读取RAM，输出连续时域信号
+                // ✅ 修正：204.8kHz时钟下，每个时钟周期输出一个点
+                // ==================================================
+                LOOP_READ: begin
+                    wren_sig <= 1'b0; // 只读模式，禁止写入
+                    
+                    // 每个时钟周期输出一个点，地址自动递增
+                    continuous_real_out <= q_sig;
+                    
+                    // 读地址循环自增
+                    if (rd_addr < FFT_POINT - 1'd1) begin
+                        rd_addr <= rd_addr + 1'd1;
+                    end else begin
+                        rd_addr <= 10'd0; // 一帧读完，回到开头循环
+                    end
+                    
+                    // 更新读地址，下一个周期输出新数据
+                    address_sig <= rd_addr;
+                    
+                    // 虚部输出（如需使用，可添加虚部RAM并循环输出）
+                    continuous_imag_out <= 20'sd0;
+                end
+                
+                default: begin
+                    current_state <= IDLE;
+                end
+            endcase
+        end
+    end
+end
+
+endmodule

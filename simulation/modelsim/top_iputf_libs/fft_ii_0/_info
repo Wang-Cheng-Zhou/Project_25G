@@ -1,0 +1,30 @@
+m255
+K4
+z2
+13
+!s112 1.1
+!i10d 8192
+!i10e 25
+!i10f 100
+cModel Technology
+Z0 dD:/altera/Project_25G/simulation/modelsim
+vfft_fft_ii_0
+!s110 1780555054
+!i10b 1
+!s100 @7N_cmZfP_o3aVn<c1lHX0
+I5V[Ybb=QbFa4TEnK@ff290
+V`JN@9S9cnhjKRR_L]QIcM3
+R0
+w1779688985
+8D:/altera/Project_25G/IP_core/FFT/fft/simulation/submodules/fft_fft_ii_0.vo
+FD:/altera/Project_25G/IP_core/FFT/fft/simulation/submodules/fft_fft_ii_0.vo
+L0 32
+OV;L;10.3d;59
+r1
+!s85 0
+31
+!s108 1780555054.532000
+!s107 D:/altera/Project_25G/IP_core/FFT/fft/simulation/submodules/fft_fft_ii_0.vo|
+!s90 -reportprogress|300|D:/altera/Project_25G/IP_core/FFT/fft/simulation/submodules/fft_fft_ii_0.vo|-work|fft_ii_0|
+!i113 1
+o-work fft_ii_0

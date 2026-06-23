@@ -1,0 +1,263 @@
+`timescale 1ns/1ns
+// ==========================================================
+// 全工程仿真测试平台
+// 测试功能：
+// 1. 复位后自动初始化增益RAM为 2^13 = 8192
+// 2. 生成1kHz/2kHz动态正弦波信号
+// 3. 验证FFT峰值检测、频率计算准确性
+// 4. 验证FFT RAM智能写入逻辑
+// 5. 验证频域增益校正逻辑
+// 6. 自动读取FFT原始数据 + 校正后结果数据
+// 7. 引出所有关键信号到波形图
+// ==========================================================
+module top_fft_gain_tb;
+
+// ===================== 仿真参数 =====================
+localparam CLK_PERIOD  = 4.8828125;   // 204.8kHz时钟周期
+localparam FFT_POINT   = 1024;        // FFT变换点数
+localparam DATA_WIDTH  = 14;          // ADC数据位宽
+localparam FREQ_RES    = 32'd200;     // 频率分辨率
+localparam SIN_AMP     = 14'sd8191;   // 正弦波幅值
+localparam GAIN_VALUE  = 14'sd8192;   // 增益值 = 2^13
+
+// ===================== 顶层模块接口 =====================
+reg                        clk_204k;
+reg                        sys_rst_n_ext;
+reg  signed [DATA_WIDTH-1:0] adc_data;
+wire [31:0]                freq_out;
+wire                       freq_valid;
+
+// 结果RAM读接口
+reg                        result_rd_en;
+reg  [9:0]                 result_rd_addr;
+wire signed [13:0]         result_real_out;
+wire signed [13:0]         result_imag_out;
+
+// 增益处理完成标志
+wire                       mult_done;
+
+// 增益RAM写接口
+reg                        gain_wr_en;
+reg  [9:0]                 gain_wr_addr;
+reg  signed [13:0]         gain_wr_data;
+
+// ===================== 内部信号观测（波形调试用） =====================
+// 系统信号
+wire                       sys_rst_n_sync = u_top.sys_rst_n_sync;
+
+// FFT模块内部信号
+wire                       fft_source_valid  = u_top.u_fft_ram_ctrl.fft_source_valid;
+wire signed [13:0]         fft_source_real   = u_top.u_fft_ram_ctrl.fft_source_real;
+wire signed [13:0]         fft_source_imag   = u_top.u_fft_ram_ctrl.fft_source_imag;
+wire  [9:0]                 peak_index        = u_top.u_fft_ram_ctrl.peak_index;
+wire                       ram_write_allow   = u_top.ram_write_allow;
+wire  [9:0]                 ram_wr_addr       = u_top.u_fft_ram_ctrl.ram_wr_addr;
+wire                       ram_real_wren     = u_top.u_fft_ram_ctrl.ram_real_wren;
+wire                       ram_imag_wren     = u_top.u_fft_ram_ctrl.ram_imag_wren;
+
+// 增益模块内部信号
+wire  [1:0]                 gain_state        = u_top.u_freq_gain.state;
+wire  [9:0]                 gain_cnt          = u_top.u_freq_gain.cnt;
+wire                       ram_rd_en         = u_top.ram_rd_en;
+wire  [9:0]                 ram_rd_addr       = u_top.ram_rd_addr;
+wire signed [13:0]         ram_real_out      = u_top.ram_real_out;
+wire signed [13:0]         ram_imag_out      = u_top.ram_imag_out;
+wire signed [13:0]         gain_data         = u_top.gain_data;
+wire signed [27:0]         real_mul          = u_top.u_freq_gain.real_mul;
+wire signed [27:0]         imag_mul          = u_top.u_freq_gain.imag_mul;
+wire                       res_wr_en         = u_top.u_freq_gain.res_wr_en;
+wire  [9:0]                 res_wr_addr       = u_top.u_freq_gain.cnt_dly2;
+
+// 增益RAM信号
+wire  [9:0]                 gain_ram_addr     = u_top.gain_ram_addr;
+
+// ===================== 仿真控制信号 =====================
+reg [2:0]  sim_state;         // 仿真主状态机
+reg [9:0]  gain_init_cnt;     // 增益RAM初始化计数器
+reg [9:0]  result_read_cnt;   // 结果RAM读取计数器
+
+// 仿真状态定义
+localparam SIM_RESET      = 3'd0;
+localparam INIT_GAIN_RAM  = 3'd1;
+localparam SIM_RUN        = 3'd2;
+localparam READ_RESULT    = 3'd3;
+localparam SIM_DONE       = 3'd4;
+
+// ===================== 模块例化 =====================
+top_fft_gain u_top (
+    .clk_204k        (clk_204k),
+    .sys_rst_n_ext   (sys_rst_n_ext),
+    .adc_data        (adc_data),
+    .freq_out        (freq_out),
+    .freq_valid      (freq_valid),
+    
+    .result_rd_en    (result_rd_en),
+    .result_rd_addr  (result_rd_addr),
+    .result_real_out (result_real_out),
+    .result_imag_out (result_imag_out),
+    
+    .mult_done       (mult_done),
+    
+    // 增益RAM写接口
+    .gain_wr_en      (gain_wr_en),
+    .gain_wr_addr    (gain_wr_addr),
+    .gain_wr_data    (gain_wr_data)
+);
+
+// ===================== 时钟生成 =====================
+initial begin
+    clk_204k = 1'b0;
+    forever #(CLK_PERIOD/2) clk_204k = ~clk_204k;
+end
+
+// ===================== 仿真主流程 =====================
+reg [9:0] test_index;
+initial begin
+    // 初始化所有信号
+    sys_rst_n_ext   = 1'b0;
+    adc_data        = 'd0;
+    result_rd_en    = 1'b0;
+    result_rd_addr  = 10'd0;
+    gain_wr_en      = 1'b0;
+    gain_wr_addr    = 10'd0;
+    gain_wr_data    = 14'sd0;
+    test_index      = 10'd5;  // 初始频率：5×200Hz = 1kHz
+    sim_state       = SIM_RESET;
+    gain_init_cnt   = 10'd0;
+    result_read_cnt = 10'd0;
+    
+    #200;
+    sys_rst_n_ext = 1'b1;
+    $display("===== 系统复位完成，开始初始化增益RAM =====");
+    sim_state = INIT_GAIN_RAM;
+    
+    // 等待增益RAM初始化完成
+    wait(sim_state == SIM_RUN);
+    $display("===== 增益RAM初始化完成，开始FFT测试 =====");
+    
+    // 测试1kHz信号
+    #60000;
+    test_index = 10'd15;  // 切换到15×200Hz = 3kHz
+    $display("\n===== 频率切换：1kHz → 3kHz =====");
+    
+    // 测试3kHz信号
+    #60000;
+    $display("\n===== 所有测试完成 =====");
+    $stop;
+end
+
+// ===================== 仿真主状态机 =====================
+always @(posedge clk_204k or negedge sys_rst_n_ext) begin
+    if(!sys_rst_n_ext) begin
+        sim_state       <= SIM_RESET;
+        gain_init_cnt   <= 10'd0;
+        gain_wr_en      <= 1'b0;
+        gain_wr_addr    <= 10'd0;
+        gain_wr_data    <= 14'sd0;
+        result_rd_en    <= 1'b0;
+        result_rd_addr  <= 10'd0;
+        result_read_cnt <= 10'd0;
+    end
+    else begin
+        case(sim_state)
+            SIM_RESET: begin
+                sim_state <= INIT_GAIN_RAM;
+            end
+            
+            INIT_GAIN_RAM: begin
+                // 逐地址写入增益值 8192
+                gain_wr_en   <= 1'b1;
+                gain_wr_addr <= gain_init_cnt;
+                gain_wr_data <= GAIN_VALUE;
+                
+                if(gain_init_cnt == FFT_POINT - 1'd1) begin
+                    gain_wr_en <= 1'b0;
+                    sim_state  <= SIM_RUN;
+                    $display("===== 增益RAM初始化完成，共写入 %d 个地址，增益值 = %d =====", 
+                              FFT_POINT, GAIN_VALUE);
+                end
+                else begin
+                    gain_init_cnt <= gain_init_cnt + 1'd1;
+                end
+            end
+            
+            SIM_RUN: begin
+                // 等待增益处理完成
+                if(mult_done) begin
+                    sim_state <= READ_RESULT;
+                    $display("\n===== 增益处理完成，开始读取校正后结果 =====");
+                end
+            end
+            
+            READ_RESULT: begin
+                result_rd_en   <= 1'b1;
+                result_rd_addr <= result_read_cnt;
+                
+                if(result_read_cnt == FFT_POINT - 1'd1) begin
+                    result_rd_en <= 1'b0;
+                    sim_state    <= SIM_RUN;
+                    $display("===== 结果RAM读取完成 =====");
+                end
+                else begin
+                    result_read_cnt <= result_read_cnt + 1'd1;
+                end
+            end
+            
+            SIM_DONE: begin
+                // 保持空闲
+            end
+        endcase
+    end
+end
+
+// ===================== 正弦波信号生成 =====================
+reg [9:0] sin_cnt;
+always @(posedge clk_204k or negedge sys_rst_n_ext) begin
+    if(!sys_rst_n_ext)
+        sin_cnt <= 10'd0;
+    else if(sim_state >= SIM_RUN)
+        sin_cnt <= sin_cnt + 1'b1;
+end
+
+// 14位有符号正弦波，无频谱泄漏，峰值索引精准
+always @(posedge clk_204k or negedge sys_rst_n_ext) begin
+    if(!sys_rst_n_ext)
+        adc_data <= 14'sd0;
+    else if(sim_state >= SIM_RUN)
+        adc_data <= $rtoi(SIN_AMP * $sin(2 * 3.1415926 * test_index * sin_cnt / FFT_POINT));
+end
+
+// ===================== 仿真打印信息 =====================
+// 频率检测结果打印
+always @(posedge freq_valid) begin
+    $display("\n========== FFT频谱检测结果 ==========");
+    $display("峰值索引 = %d", peak_index);
+    $display("输出频率 = %d Hz", freq_out);
+    $display("RAM写入允许 = %b", ram_write_allow);
+    $display("=====================================\n");
+end
+
+// 增益处理完成打印
+always @(posedge mult_done) begin
+    $display("\n========== 频域增益校正完成 ==========");
+    $display("峰值位置校正前：实部 = %d, 虚部 = %d", 
+              u_top.u_fft_ram_ctrl.ram_real_inst.q[peak_index],
+              u_top.u_fft_ram_ctrl.ram_imag_inst.q[peak_index]);
+    $display("增益值 = %d", GAIN_VALUE);
+    $display("理论校正后：实部 = %d, 虚部 = %d", 
+              (u_top.u_fft_ram_ctrl.ram_real_inst.q[peak_index] * GAIN_VALUE) >>> 13,
+              (u_top.u_fft_ram_ctrl.ram_imag_inst.q[peak_index] * GAIN_VALUE) >>> 13);
+    $display("=====================================\n");
+end
+
+// 结果RAM读取打印（只打印峰值位置）
+always @(posedge clk_204k) begin
+    if(result_rd_en && result_rd_addr == peak_index) begin
+        $display("\n========== 校正后结果验证 ==========");
+        $display("峰值位置校正后：实部 = %d, 虚部 = %d", 
+                  result_real_out, result_imag_out);
+        $display("=====================================\n");
+    end
+end
+
+endmodule

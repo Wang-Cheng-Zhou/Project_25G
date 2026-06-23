@@ -1,0 +1,235 @@
+`timescale 1ns/1ns
+// ==========================================================
+// 全工程仿真测试平台 (适配新顶层：fft_gain_ifft_top)
+// 测试功能：
+// 1. 适配 FFT+增益校正+IFFT 全链路顶层
+// 2. 复位后自动初始化增益RAM
+// 3. 动态正弦波信号生成
+// 4. FFT峰值检测 + 频域增益校正验证
+// 5. IFFT逆变换时域输出验证
+// 6. 全链路关键信号引出至波形
+// ==========================================================
+module fft_gain_ifft_top_tb;
+
+// ===================== 仿真参数 =====================
+localparam CLK_PERIOD  = 4.8828125;   // 204.8kHz时钟周期
+localparam FFT_POINT   = 1024;        // FFT变换点数
+localparam DATA_WIDTH  = 14;          // ADC数据位宽
+localparam FREQ_RES    = 32'd200;     // 频率分辨率
+localparam SIN_AMP     = 14'sd8191;   // 正弦波幅值
+localparam GAIN_VALUE  = 14'sd8191;   // 增益值 = 2^13-1 (无溢出)
+
+// ===================== 新顶层模块接口 =====================
+reg                        clk_204k;
+reg                        sys_rst_n_ext;
+reg  signed [DATA_WIDTH-1:0] adc_data;
+wire [31:0]                freq_out;
+wire                       freq_valid;
+
+// 增益RAM写接口
+reg                        gain_wr_en;
+reg  [9:0]                 gain_wr_addr;
+reg signed [13:0]          gain_wr_data;
+
+// IFFT 时域输出接口（新增）
+wire signed [19:0]         ifft_real_out;
+wire signed [19:0]         ifft_imag_out;
+wire                       ifft_valid;
+wire                       ifft_busy;
+wire                       ifft_done;
+
+// ===================== 仿真控制信号 =====================
+reg [2:0]  sim_state;         
+reg [9:0]  gain_init_cnt;     
+reg [9:0]  final_read_cnt;    
+
+// 仿真状态定义
+localparam SIM_RESET      = 3'd0;
+localparam INIT_GAIN_RAM  = 3'd1;
+localparam SIM_RUN        = 3'd2;
+localparam SIM_FINAL_READ = 3'd4;
+localparam SIM_DONE       = 3'd5;
+
+// ===================== 全链路关键信号观测（波形专用） =====================
+// 1. 系统基础信号
+wire                       sys_rst_n_sync;
+
+// 2. FFT模块核心信号
+wire                       ram_write_allow;
+wire signed [13:0]         fft_ram_real_out;
+wire signed [13:0]         fft_ram_imag_out;
+wire  [9:0]                 peak_index;
+wire  [5:0]                 fft_exp;
+wire                       fft_exp_valid;
+
+// 3. 频域增益校正信号
+wire                       mult_done;
+wire signed [13:0]         gain_real_out;
+wire signed [13:0]         gain_imag_out;
+wire  [1:0]                 gain_state;
+wire signed [13:0]         gain_data;
+
+// 4. IFFT模块核心信号
+wire                       ifft_ram_rd_en;
+wire  [9:0]                 ifft_ram_rd_addr;
+wire  [2:0]                 ifft_state;
+wire  [9:0]                 wait_frame_cnt;
+
+// ===================== 新顶层模块例化（替换为整合版顶层） =====================
+fft_gain_ifft_top u_top (
+    // 系统信号
+    .clk_204k        (clk_204k),
+    .sys_rst_n_ext   (sys_rst_n_ext),
+    .adc_data        (adc_data),
+    
+    // FFT频率输出
+    .freq_out        (freq_out),
+    .freq_valid      (freq_valid),
+    
+    // 增益RAM配置
+    .gain_wr_en      (gain_wr_en),
+    .gain_wr_addr    (gain_wr_addr),
+    .gain_wr_data    (gain_wr_data),
+    
+    // IFFT时域输出
+    .ifft_real_out   (ifft_real_out),
+    .ifft_imag_out   (ifft_imag_out),
+    .ifft_valid      (ifft_valid),
+    .ifft_busy       (ifft_busy),
+    .ifft_done       (ifft_done)
+);
+
+// ===================== 信号绑定（引出内部信号到波形） =====================
+assign sys_rst_n_sync   = u_top.sys_rst_n_sync;
+assign ram_write_allow  = u_top.ram_write_allow;
+assign fft_ram_real_out = u_top.fft_ram_real_out;
+assign fft_ram_imag_out = u_top.fft_ram_imag_out;
+assign peak_index       = u_top.u_fft_ram_ctrl.peak_index;
+assign fft_exp          = u_top.fft_exp;
+assign fft_exp_valid    = u_top.fft_exp_valid;
+
+assign mult_done        = u_top.mult_done;
+assign gain_real_out    = u_top.gain_real_out;
+assign gain_imag_out    = u_top.gain_imag_out;
+assign gain_state       = u_top.u_freq_gain.state;
+assign gain_data        = u_top.gain_data;
+
+assign ifft_ram_rd_en    = u_top.ifft_ram_rd_en;
+assign ifft_ram_rd_addr  = u_top.ifft_ram_rd_addr;
+assign ifft_state        = u_top.u_ifft_reader.current_state;
+assign wait_frame_cnt    = u_top.u_ifft_reader.wait_frame_cnt;
+
+// ===================== 时钟生成 =====================
+initial begin
+    clk_204k = 1'b0;
+    forever #(CLK_PERIOD/2) clk_204k = ~clk_204k;
+end
+
+// ===================== 仿真主流程 =====================
+reg [9:0] test_index;
+initial begin
+    // 初始化信号
+    sys_rst_n_ext   = 1'b0;
+    adc_data        = 'd0;
+    gain_wr_en      = 1'b0;
+    gain_wr_addr    = 10'd0;
+    gain_wr_data    = 14'sd0;
+    test_index      = 10'd5;   // 1kHz
+    sim_state       = SIM_RESET;
+    gain_init_cnt   = 10'd0;
+    final_read_cnt  = 10'd0;
+    
+    #200;
+    sys_rst_n_ext = 1'b1;
+    $display("===== 系统复位完成 =====");
+    sim_state = INIT_GAIN_RAM;
+    
+    wait(sim_state == SIM_RUN);
+    $display("===== 增益RAM初始化完成，开始FFT+IFFT测试 =====");
+    
+    // 1kHz信号测试
+    #60000;
+    test_index = 10'd15;  // 3kHz
+    $display("\n===== 频率切换：1kHz → 3kHz =====");
+    
+    // 3kHz信号测试
+    #60000;
+    $display("\n===== 测试完成，读取处理后频域数据 =====");
+    sim_state <= SIM_FINAL_READ;
+end
+
+// ===================== 仿真状态机 =====================
+always @(posedge clk_204k or negedge sys_rst_n_ext) begin
+    if(!sys_rst_n_ext) begin
+        sim_state       <= SIM_RESET;
+        gain_init_cnt   <= 10'd0;
+        gain_wr_en      <= 1'b0;
+        final_read_cnt  <= 10'd0;
+    end
+    else begin
+        case(sim_state)
+            SIM_RESET: sim_state <= INIT_GAIN_RAM;
+            
+            // 增益RAM初始化
+            INIT_GAIN_RAM: begin
+                gain_wr_en   <= 1'b1;
+                gain_wr_addr <= gain_init_cnt;
+                gain_wr_data <= GAIN_VALUE;
+                
+                if(gain_init_cnt == FFT_POINT - 1'd1) begin
+                    gain_wr_en <= 1'b0;
+                    sim_state  <= SIM_RUN;
+                    $display("===== 增益RAM初始化完成 =====");
+                end
+                else gain_init_cnt <= gain_init_cnt + 1'd1;
+            end
+            
+            SIM_RUN: ;
+            
+            // 最终读取频域数据
+            SIM_FINAL_READ: begin
+                if(final_read_cnt == FFT_POINT - 1'd1) begin
+                    sim_state <= SIM_DONE;
+                    $display("\n===== 仿真结束 =====");
+                    #100; $stop;
+                end
+                else final_read_cnt <= final_read_cnt + 1'd1;
+            end
+            
+            SIM_DONE: ;
+        endcase
+    end
+end
+
+// ===================== 正弦波信号生成 =====================
+reg [9:0] sin_cnt;
+always @(posedge clk_204k or negedge sys_rst_n_ext) begin
+    if(!sys_rst_n_ext) sin_cnt <= 10'd0;
+    else if(sim_state == SIM_RUN) sin_cnt <= sin_cnt + 1'b1;
+end
+
+always @(posedge clk_204k or negedge sys_rst_n_ext) begin
+    if(!sys_rst_n_ext)
+        adc_data <= 14'sd0;
+    else if(sim_state == SIM_RUN)
+        adc_data <= $rtoi(SIN_AMP * $sin(2 * 3.1415926 * test_index * sin_cnt / FFT_POINT));
+end
+
+// ===================== 仿真打印（FFT+IFFT全状态） =====================
+// FFT频率检测打印
+always @(posedge freq_valid) begin
+    $display("\n========== FFT检测结果 ==========");
+    $display("峰值索引：%d  | 输出频率：%d Hz", peak_index, freq_out);
+end
+
+// 增益校正完成打印
+always @(posedge mult_done) begin
+    $display("\n========== 频域增益校正完成 ==========");
+end
+
+// IFFT状态打印
+always @(posedge ifft_done) begin
+    $display("\n========== IFFT逆变换完成 ==========");
+end
+
+endmodule

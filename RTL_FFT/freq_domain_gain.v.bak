@@ -1,0 +1,203 @@
+// ==========================================================
+// 独立频域增益校正模块
+// 功能：原频域数据 × 增益RAM数据 → 结果RAM
+// 公式：结果 = (频域数据 × 增益) >>> 13
+// 时序：原RAM写入完成 → 等待1帧 → 乘法1024周期 → 写入完成
+// 适配：14位有符号数据、1级流水线乘法器、1024点RAM
+// ==========================================================
+module freq_domain_gain (
+    input         clk_204k,
+    input         sys_rst_n_sync,
+    input         ram_write_allow,
+    input  signed [13:0] ram_real_out,
+    input  signed [13:0] ram_imag_out,
+    input  signed [13:0] gain_data,
+
+    output reg    ram_rd_en,
+    output reg [9:0] ram_rd_addr,
+    output reg [9:0] gain_rd_addr,
+
+    output reg    result_real_wren,
+    output reg    result_imag_wren,
+    output reg [9:0] result_wr_addr,
+    output reg signed [13:0] result_real_data,
+    output reg signed [13:0] result_imag_data,
+
+    output reg    mult_done
+);
+
+// ===================== 核心参数 =====================
+localparam FFT_POINT      = 10'd1024;
+localparam GAIN_SHIFT     = 4'd13;      // 右移13位 = 除以2^13
+localparam MULT_LATENCY   = 2'd2;       // 总延迟：RAM读1拍 + 乘法器1拍 = 2拍
+
+// ===================== 状态机定义 =====================
+localparam S_IDLE         = 2'd0;       // 空闲：等待原RAM写入完成
+localparam S_WAIT         = 2'd1;       // 等待1帧稳定
+localparam S_MULT         = 2'd2;       // 乘法运算中
+localparam S_DONE         = 2'd3;       // 乘法完成
+
+// ===================== 内部信号 =====================
+reg  [1:0]        mult_state;          // 状态机当前状态
+reg  [9:0]        mult_cnt;            // 乘法计数器（0~1023）
+reg  [10:0]       wait_cnt;            // 等待计数器（0~1024）
+reg               mult_busy;           // 乘法进行中标志
+
+reg               ram_write_allow_d1;
+wire              ram_write_done;      // 原RAM写入完成（下降沿检测）
+
+wire signed [27:0] real_mul;           // 实部乘法结果（28bit）
+wire signed [27:0] imag_mul;           // 虚部乘法结果（28bit）
+
+reg  [9:0]        mult_cnt_d1;         // 乘法计数器延迟1拍
+reg  [9:0]        mult_cnt_d2;         // 乘法计数器延迟2拍（对齐结果）
+
+// ==========================================================
+// 原RAM写入完成检测
+// ==========================================================
+assign ram_write_done = (~ram_write_allow) & ram_write_allow_d1;
+
+always @(posedge clk_204k or negedge sys_rst_n_sync) begin
+    if(!sys_rst_n_sync)
+        ram_write_allow_d1 <= 1'b0;
+    else
+        ram_write_allow_d1 <= ram_write_allow;
+end
+
+// ==========================================================
+// 增益校正状态机
+// ==========================================================
+always @(posedge clk_204k or negedge sys_rst_n_sync) begin
+    if(!sys_rst_n_sync) begin
+        mult_state <= S_IDLE;
+        mult_cnt <= 10'd0;
+        wait_cnt <= 11'd0;
+        mult_busy <= 1'b0;
+        mult_done <= 1'b0;
+    end
+    else begin
+        case(mult_state)
+            S_IDLE: begin
+                mult_done <= 1'b0;
+                mult_busy <= 1'b0;
+                if(ram_write_done) begin
+                    mult_state <= S_WAIT;
+                    wait_cnt <= 11'd0;
+                end
+            end
+
+            S_WAIT: begin
+                if(wait_cnt == FFT_POINT) begin
+                    mult_state <= S_MULT;
+                    mult_cnt <= 10'd0;
+                    mult_busy <= 1'b1;
+                end
+                else begin
+                    wait_cnt <= wait_cnt + 1'd1;
+                end
+            end
+
+            S_MULT: begin
+                if(mult_cnt == FFT_POINT - 1'd1) begin
+                    mult_state <= S_DONE;
+                    mult_done <= 1'b1;
+                end
+                else begin
+                    mult_cnt <= mult_cnt + 1'd1;
+                end
+            end
+
+            S_DONE: begin
+                mult_state <= S_IDLE;
+                mult_done <= 1'b0;
+            end
+
+            default: mult_state <= S_IDLE;
+        endcase
+    end
+end
+
+// ==========================================================
+// RAM读地址生成
+// 读地址提前1拍发出，匹配RAM读延迟（地址寄存器打拍）
+// ==========================================================
+always @(posedge clk_204k or negedge sys_rst_n_sync) begin
+    if(!sys_rst_n_sync) begin
+        ram_rd_en <= 1'b0;
+        ram_rd_addr <= 10'd0;
+        gain_rd_addr <= 10'd0;
+    end
+    else begin
+        ram_rd_en <= mult_busy;
+        ram_rd_addr <= mult_cnt;
+        gain_rd_addr <= mult_cnt;
+    end
+end
+
+// ==========================================================
+// 乘法器IP例化（严格匹配你的配置）
+// 14×14有符号、1级流水线、无aclr、无clken
+// ==========================================================
+mult u_mult_real (
+    .clock  (clk_204k),
+    .dataa  (ram_real_out),
+    .datab  (gain_data),
+    .result (real_mul)
+);
+
+mult u_mult_imag (
+    .clock  (clk_204k),
+    .dataa  (ram_imag_out),
+    .datab  (gain_data),
+    .result (imag_mul)
+);
+
+// ==========================================================
+// 计数器延迟对齐
+// 总延迟：RAM读1拍 + 乘法器1拍 = 2拍
+// ==========================================================
+always @(posedge clk_204k or negedge sys_rst_n_sync) begin
+    if(!sys_rst_n_sync) begin
+        mult_cnt_d1 <= 10'd0;
+        mult_cnt_d2 <= 10'd0;
+    end
+    else begin
+        mult_cnt_d1 <= mult_cnt;
+        mult_cnt_d2 <= mult_cnt_d1;
+    end
+end
+
+// ==========================================================
+// 结果右移截断
+// ==========================================================
+always @(posedge clk_204k or negedge sys_rst_n_sync) begin
+    if(!sys_rst_n_sync) begin
+        result_real_data <= 14'sd0;
+        result_imag_data <= 14'sd0;
+    end
+    else begin
+        result_real_data <= real_mul >>> GAIN_SHIFT;
+        result_imag_data <= imag_mul >>> GAIN_SHIFT;
+    end
+end
+
+// ==========================================================
+// 结果RAM写控制
+// 写使能和地址延迟2拍，与乘法结果严格对齐
+// ==========================================================
+always @(posedge clk_204k or negedge sys_rst_n_sync) begin
+    if(!sys_rst_n_sync) begin
+        result_real_wren <= 1'b0;
+        result_imag_wren <= 1'b0;
+        result_wr_addr <= 10'd0;
+    end
+    else begin
+        // 写使能延迟2拍
+        result_real_wren <= mult_busy && (mult_cnt_d2 < FFT_POINT);
+        result_imag_wren <= mult_busy && (mult_cnt_d2 < FFT_POINT);
+        // 写地址与结果同步
+        result_wr_addr <= mult_cnt_d2;
+    end
+end
+
+endmodule

@@ -1,0 +1,275 @@
+// ==========================================================
+// IFFT读取与逆变换模块 (精简版)
+// 功能：检测mult_done完成频域写入 → 等待1帧 → 读取校正后RAM做IFFT
+// 约束：IP核时序100%保留，Verilog-2001兼容
+// ==========================================================
+module ifft_reader (
+    input         clk_204m8,        // 系统时钟：204.8MHz
+    input         sys_rst_n_sync,   // 同步复位
+    
+    // 增益校正结果RAM接口
+    output reg    ram_rd_en,        // RAM读使能
+    output reg [9:0] ram_rd_addr,   // RAM读地址
+    input  signed [13:0] ram_real_out, // 校正后实部数据
+    input  signed [13:0] ram_imag_out, // 校正后虚部数据
+    
+    // 频域写入完成标志
+    input         mult_done,        // 高=写入中，低=写入完成
+    
+    // FFT块浮点指数
+    input  [5:0]  fft_exp,          
+    input         fft_exp_valid,    
+    
+    // IFFT控制接口
+    output reg    ifft_busy,        
+    output reg    ifft_done,        
+    
+    // 时域输出接口(20位)
+    output reg signed [19:0] ifft_real_out,
+    output reg signed [19:0] ifft_imag_out,
+    output reg    ifft_valid       
+);
+
+// ===================== 核心参数 =====================
+localparam FFT_POINT    = 11'd1024;
+localparam EXP_WIDTH    = 6;
+localparam SCALE_DIV_N  = 5'sd10;
+
+// ===================== IFFT IP核接口 =====================
+wire        ifft_sink_ready;         
+wire        ifft_source_valid;       
+wire        ifft_source_sop;         
+wire        ifft_source_eop;         
+wire signed [13:0] ifft_source_real;  
+wire signed [13:0] ifft_source_imag;  
+wire signed [EXP_WIDTH-1:0] ifft_source_exp; 
+wire [1:0]  ifft_source_error;        
+
+reg         ifft_sink_valid;         
+reg         ifft_sink_sop;           
+reg         ifft_sink_eop;           
+reg signed [13:0] ifft_sink_real;     
+reg signed [13:0] ifft_sink_imag;     
+
+// ===================== 状态机 =====================
+localparam IDLE          = 3'd0; // 空闲
+localparam WAIT_1FRAME   = 3'd1; // 等待1帧
+localparam READ_RAM      = 3'd2; // 读取校正RAM
+localparam WAIT_IFFT     = 3'd3; // 等待IFFT
+localparam OUTPUT        = 3'd4; // 数据输出
+localparam DONE          = 3'd5; // 转换完成
+
+reg [2:0] current_state;
+
+// ===================== 计数器 =====================
+reg [10:0] ram_read_cnt;
+reg [9:0]  ifft_output_cnt;
+reg [9:0]  wait_frame_cnt;
+
+// ===================== 控制寄存器 =====================
+reg         ifft_start_latch;
+reg signed [5:0]   fft_exp_latched;
+reg signed [10:0] total_shift;
+reg signed [31:0] scaled_real;
+reg signed [31:0] scaled_imag;
+
+// ===================== mult_done下降沿检测 =====================
+reg mult_done_d1;
+wire ram_write_done_internal;
+
+assign ram_write_done_internal = mult_done_d1 && !mult_done;
+
+// ==========================================================
+// 同步与启动锁存
+// ==========================================================
+always @(posedge clk_204m8 or negedge sys_rst_n_sync) begin
+    if (!sys_rst_n_sync) begin
+        mult_done_d1       <= 1'b0;
+        ifft_start_latch   <= 1'b0;
+        fft_exp_latched    <= 6'sd0;
+        wait_frame_cnt     <= 10'd0;
+    end 
+    else begin
+        mult_done_d1 <= mult_done;
+        
+        if (ram_write_done_internal && fft_exp_valid && current_state == IDLE) begin
+            ifft_start_latch <= 1'b1;
+            fft_exp_latched   <= $signed(fft_exp);
+            wait_frame_cnt    <= 10'd0;
+        end 
+        else if (current_state == READ_RAM) begin
+            ifft_start_latch <= 1'b0;
+        end
+    end
+end
+
+// ==========================================================
+// 主状态机
+// ==========================================================
+always @(posedge clk_204m8 or negedge sys_rst_n_sync) begin
+    if (!sys_rst_n_sync) begin
+        current_state    <= IDLE;
+        ram_rd_en        <= 1'b0;
+        ram_rd_addr      <= 10'd0;
+        ram_read_cnt     <= 11'd0;
+        ifft_sink_valid  <= 1'b0;
+        ifft_sink_sop    <= 1'b0;
+        ifft_sink_eop    <= 1'b0;
+        ifft_sink_real   <= 14'sd0;
+        ifft_sink_imag   <= 14'sd0;
+        ifft_real_out    <= 20'sd0;
+        ifft_imag_out    <= 20'sd0;
+        ifft_valid       <= 1'b0;
+        ifft_output_cnt  <= 10'd0;
+        ifft_busy        <= 1'b0;
+        ifft_done        <= 1'b0;
+        total_shift      <= 11'sd0;
+        scaled_real      <= 32'sd0;
+        scaled_imag      <= 32'sd0;
+        wait_frame_cnt   <= 10'd0;
+    end 
+    else if (ifft_source_error != 2'b00 && current_state == IDLE) begin
+        current_state <= IDLE;
+        ram_rd_en     <= 1'b0;
+        ram_read_cnt  <= 11'd0;
+        ifft_sink_valid <= 1'b0;
+        ifft_busy      <= 1'b0;
+        ifft_done      <= 1'b0;
+    end 
+    else begin
+        case (current_state)
+            IDLE: begin
+                ifft_busy <= 1'b0;
+                ifft_done <= 1'b0;
+                ram_rd_en <= 1'b0;
+                ram_read_cnt <= 11'd0;
+                ifft_sink_valid <= 1'b0;
+                ifft_sink_sop <= 1'b0;
+                ifft_sink_eop <= 1'b0;
+                wait_frame_cnt <= 10'd0;
+                
+                if (ifft_start_latch) begin
+                    current_state <= WAIT_1FRAME;
+                    ifft_busy <= 1'b1;
+                end
+            end
+            
+            WAIT_1FRAME: begin
+                if (wait_frame_cnt == FFT_POINT - 1'd1) begin
+                    current_state <= READ_RAM;
+                    ram_rd_en <= 1'b1;
+                    ram_rd_addr <= 10'd0;
+                    ram_read_cnt <= 11'd1;
+                end
+                else begin
+                    wait_frame_cnt <= wait_frame_cnt + 1'd1;
+                end
+            end
+            
+            READ_RAM: begin
+                if (ifft_sink_ready) begin
+                    ifft_sink_valid <= ram_rd_en;
+                    ifft_sink_sop <= (ram_read_cnt == 11'd1);
+                    ifft_sink_eop <= (ram_read_cnt == FFT_POINT);
+                    ifft_sink_real <= ram_real_out;
+                    ifft_sink_imag <= ram_imag_out;
+                    
+                    if (ram_read_cnt < FFT_POINT) begin
+                        ram_rd_en <= 1'b1;
+                        ram_rd_addr <= ram_read_cnt[9:0];
+                        ram_read_cnt <= ram_read_cnt + 1'd1;
+                    end 
+                    else begin
+                        ram_rd_en <= 1'b0;
+                        if (ifft_sink_eop && ifft_sink_valid) begin
+                            current_state <= WAIT_IFFT;
+                            ifft_sink_valid <= 1'b0;
+                            ifft_sink_sop <= 1'b0;
+                            ifft_sink_eop <= 1'b0;
+                        end
+                    end
+                end
+            end
+            
+            WAIT_IFFT: begin
+                ram_rd_en <= 1'b0;
+                ifft_sink_valid <= 1'b0;
+                ifft_sink_sop <= 1'b0;
+                ifft_sink_eop <= 1'b0;
+                
+                if (ifft_source_sop && ifft_source_valid) begin
+                    current_state <= OUTPUT;
+                end
+            end
+            
+            OUTPUT: begin
+                if (ifft_source_valid) begin
+                    total_shift = fft_exp_latched + ifft_source_exp + SCALE_DIV_N;
+                    
+                    scaled_real = $signed(ifft_source_real);
+                    scaled_imag = $signed(ifft_source_imag);
+                    
+                    if (total_shift > 0) begin
+                        scaled_real = scaled_real >>> total_shift;
+                        scaled_imag = scaled_imag >>> total_shift;
+                    end else begin
+                        scaled_real = scaled_real <<< (-total_shift);
+                        scaled_imag = scaled_imag <<< (-total_shift);
+                    end
+                    
+                    ifft_real_out <= (scaled_real > 20'sh7FFFF) ? 20'sh7FFFF :
+                                    (scaled_real < 20'sh8000) ? 20'sh8000 : scaled_real[19:0];
+                    ifft_imag_out <= (scaled_imag > 20'sh7FFFF) ? 20'sh7FFFF :
+                                    (scaled_imag < 20'sh8000) ? 20'sh8000 : scaled_imag[19:0];
+                    
+                    ifft_valid <= 1'b1;
+                    ifft_output_cnt <= ifft_output_cnt + 1'd1;
+                    
+                    if (ifft_source_eop) begin
+                        current_state <= DONE;
+                    end
+                end
+                else begin
+                    ifft_valid <= 1'b0;
+                end
+            end
+            
+            DONE: begin
+                ifft_valid <= 1'b0;
+                ifft_done <= 1'b1;
+                ifft_output_cnt <= 10'd0;
+                current_state <= IDLE;
+            end
+            
+            default: begin
+                current_state <= IDLE;
+            end
+        endcase
+    end
+end
+
+// ==========================================================
+// IFFT IP核例化 (无任何修改)
+// ==========================================================
+fft ifft_inst (
+	.clk          (clk_204m8),       
+	.reset_n      (sys_rst_n_sync),  
+	.sink_valid   (ifft_sink_valid),      
+	.sink_ready   (ifft_sink_ready),
+	.sink_error   (2'b00),           
+	.sink_sop     (ifft_sink_sop),        
+	.sink_eop     (ifft_sink_eop),        
+	.sink_real    (ifft_sink_real),        
+	.sink_imag    (ifft_sink_imag),          
+	.inverse      (1'b1),
+	.source_valid (ifft_source_valid),
+	.source_ready (1'b1),            
+	.source_error (ifft_source_error),
+	.source_sop   (ifft_source_sop),  
+	.source_eop   (ifft_source_eop),  
+	.source_real  (ifft_source_real), 
+	.source_imag  (ifft_source_imag), 
+	.source_exp   (ifft_source_exp)   
+);
+
+endmodule

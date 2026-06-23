@@ -1,0 +1,38 @@
+transcript on
+if ![file isdirectory top_iputf_libs] {
+	file mkdir top_iputf_libs
+}
+
+if {[file exists rtl_work]} {
+	vdel -lib rtl_work -all
+}
+vlib rtl_work
+vmap work rtl_work
+
+###### Libraries for IPUTF cores 
+vlib top_iputf_libs/fft_ii_0
+vmap fft_ii_0 ./top_iputf_libs/fft_ii_0
+###### End libraries for IPUTF cores 
+###### MIF file copy and HDL compilation commands for IPUTF cores 
+
+file copy -force D:/altera/Project_25G/IP_core/FFT/fft/simulation/submodules/fft_fft_ii_0_1n1024cos.hex ./
+file copy -force D:/altera/Project_25G/IP_core/FFT/fft/simulation/submodules/fft_fft_ii_0_1n1024sin.hex ./
+file copy -force D:/altera/Project_25G/IP_core/FFT/fft/simulation/submodules/fft_fft_ii_0_2n1024cos.hex ./
+file copy -force D:/altera/Project_25G/IP_core/FFT/fft/simulation/submodules/fft_fft_ii_0_2n1024sin.hex ./
+file copy -force D:/altera/Project_25G/IP_core/FFT/fft/simulation/submodules/fft_fft_ii_0_3n1024cos.hex ./
+file copy -force D:/altera/Project_25G/IP_core/FFT/fft/simulation/submodules/fft_fft_ii_0_3n1024sin.hex ./
+
+vlog "D:/altera/Project_25G/IP_core/FFT/fft/simulation/submodules/fft_fft_ii_0.vo" -work fft_ii_0
+vlog "D:/altera/Project_25G/IP_core/FFT/fft/simulation/fft.v"                                    
+
+vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/IP_core/PLL {D:/altera/Project_25G/IP_core/PLL/pll.v}
+vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/RTL_FFT {D:/altera/Project_25G/RTL_FFT/ifft_recover.v}
+
+vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/RTL_FFT {D:/altera/Project_25G/RTL_FFT/ifft_recover_tb.v}
+
+vsim -t 1ps -L altera_ver -L lpm_ver -L sgate_ver -L altera_mf_ver -L altera_lnsim_ver -L cycloneive_ver -L rtl_work -L work -L fft_ii_0 -voptargs="+acc"  ifft_recover_tb
+
+add wave *
+view structure
+view signals
+run -all

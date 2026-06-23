@@ -1,0 +1,142 @@
+// ==========================================================
+// 精简顶层模块：FFT + 频域校正 + IFFT + 单周期波形生成
+// 命名：dsp_top
+// 功能：完整信号处理链路 + 连续单周期波形输出
+// ==========================================================
+module dsp_top (
+    // 系统时钟与复位
+    input               clk_204k,
+    input               sys_rst_n_ext,
+    
+    // ADC 数据输入
+    input  signed [13:0] adc_data,
+    
+    // 峰值频率输出（FFT）
+    output [31:0]       freq_out,
+    output              freq_valid,
+    
+    // ========== 增益RAM 配置接口 ==========
+    input               gain_wr_en,
+    input  [9:0]        gain_wr_addr,
+    input  signed [13:0] gain_wr_data,
+    
+    // ========== IFFT 时域输出接口 ==========
+    output signed [19:0] ifft_real_out,
+    output signed [19:0] ifft_imag_out,
+    output              ifft_valid,          
+    output              ifft_busy,           
+    output              ifft_done,
+    
+    // ========== 新增：单周期连续波形输出 ==========
+    output signed [19:0] continuous_wave  
+);
+
+// ===================== 内部互联信号 =====================
+wire               sys_rst_n_sync;
+wire               ram_write_allow;
+wire               fft_ram_rd_en;
+wire [9:0]         fft_ram_rd_addr;
+wire signed [13:0] fft_ram_real_out;
+wire signed [13:0] fft_ram_imag_out;
+
+wire [9:0]         gain_rd_addr;
+wire signed [13:0] gain_data;
+wire [9:0]         gain_ram_addr;
+
+wire               mult_done;
+wire               ifft_ram_rd_en;
+wire [9:0]         ifft_ram_rd_addr;
+wire signed [13:0] gain_real_out;
+wire signed [13:0] gain_imag_out;
+
+wire [5:0]          fft_exp;
+wire                fft_exp_valid;
+
+// ===================== 增益RAM地址仲裁 =====================
+assign gain_ram_addr = gain_wr_en ? gain_wr_addr : gain_rd_addr;
+
+// ==========================================================
+// 子模块例化（无修改，仅互联）
+// ==========================================================
+fft_ram_ctrl u_fft_ram_ctrl (
+    .clk_204k        (clk_204k),
+    .sys_rst_n_ext   (sys_rst_n_ext),
+    .adc_data        (adc_data),
+    .freq_out        (freq_out),
+    .result_valid    (freq_valid),
+
+    .ram_rd_en       (fft_ram_rd_en),
+    .ram_rd_addr     (fft_ram_rd_addr),
+    .ram_real_out    (fft_ram_real_out),
+    .ram_imag_out    (fft_ram_imag_out),
+
+    .ram_write_allow (ram_write_allow),
+    .sys_rst_n_sync  (sys_rst_n_sync),
+    .fft_exp         (fft_exp),
+    .fft_exp_valid   (fft_exp_valid)
+);
+
+ram_fft u_gain_ram (
+    .address (gain_ram_addr),
+    .clock   (clk_204k),
+    .data    (gain_wr_data),
+    .wren    (gain_wr_en),
+    .q       (gain_data)
+);
+
+freq_domain_gain u_freq_gain (
+    .clk_204k        (clk_204k),
+    .sys_rst_n_sync  (sys_rst_n_sync),
+
+    .ram_rd_en       (fft_ram_rd_en),
+    .ram_rd_addr     (fft_ram_rd_addr),
+    .ram_real_out    (fft_ram_real_out),
+    .ram_imag_out    (fft_ram_imag_out),
+    .ram_write_allow (ram_write_allow),
+
+    .gain_data_in    (gain_data),
+    .gain_rd_addr    (gain_rd_addr),
+
+    .result_rd_en    (ifft_ram_rd_en),
+    .result_rd_addr  (ifft_ram_rd_addr),
+    .result_real_out (gain_real_out),
+    .result_imag_out (gain_imag_out),
+
+    .mult_done       (mult_done)
+);
+
+ifft_reader u_ifft_reader (
+    .clk_204k        (clk_204k),
+    .sys_rst_n_sync  (sys_rst_n_sync),
+    
+    .ram_rd_en       (ifft_ram_rd_en),
+    .ram_rd_addr     (ifft_ram_rd_addr),
+    .ram_real_out    (gain_real_out),
+    .ram_imag_out    (gain_imag_out),
+    
+    .mult_done       (mult_done),
+    
+    .fft_exp         (fft_exp),
+    .fft_exp_valid   (fft_exp_valid),
+    
+    .ifft_busy       (ifft_busy),
+    .ifft_done       (ifft_done),
+    .ifft_real_out   (ifft_real_out),
+    .ifft_imag_out   (ifft_imag_out),
+    .ifft_valid      (ifft_valid)
+);
+
+// ==========================================================
+// 【新增】集成单周期波形生成模块
+// ==========================================================
+ifft_ram_loop u_wave_gen (
+    .clk_204k         (clk_204k),
+    .sys_rst_n_sync   (sys_rst_n_sync),
+    .ifft_valid       (ifft_valid),
+    .ifft_real_out    (ifft_real_out),
+    .freq_out         (freq_out),
+    .freq_valid       (freq_valid),
+    .continuous_signal(continuous_wave)
+);
+
+endmodule

@@ -1,0 +1,87 @@
+// ==========================================================
+// gain_calibration 扫频校准仿真测试平台
+// 功能：验证扫频流程、频率索引、RAM写入、增益计算正确性
+// 适配：直接调用你已创建的ram_fft/nco/gain_divide IP核
+// ==========================================================
+`timescale 1ns/1ns  // 时间精度：1ns单位，1ns精度
+
+module tb_gain_calibration;
+
+// 仿真端口信号
+reg               clk_50m;        // 50MHz仿真时钟
+reg               sys_rst_n;      // 全局复位（低有效）
+reg               calib_start;    // 手动校准启动（悬空，仅用复位自动启动）
+wire              calib_done;     // 校准完成标志
+wire              calib_busy;     // 校准忙标志
+wire  [9:0]       current_freq_index; // 当前校准频率索引
+reg  signed [13:0] adc_data;       // 模拟ADC输入（固定峰峰值）
+wire signed [13:0] dac_data;       // DAC输出（NCO扫频信号）
+reg   [9:0]       gain_rd_addr;    // 增益RAM读地址（仿真悬空）
+wire signed [13:0] gain_data_out;  // 增益数据输出
+
+// ===================== 1. 生成50MHz系统时钟（周期20ns） =====================
+initial begin
+    clk_50m = 1'b0;
+    forever #10 clk_50m = ~clk_50m; // 20ns翻转一次，50MHz
+end
+
+// ===================== 2. 仿真激励（复位自动启动扫频校准） =====================
+initial begin
+    // 初始化信号
+    sys_rst_n = 1'b0;      // 初始复位（低有效）
+    calib_start = 1'b0;    // 禁用手动启动，仅用复位自动启动
+    adc_data = 14'sd0;     // ADC初始值
+    gain_rd_addr = 10'd0;  // 增益RAM读地址固定为0（不影响写优先逻辑）
+    
+    // 复位保持100ns
+    #100;
+    sys_rst_n = 1'b1;      // 释放复位 → 自动启动扫频校准
+    
+    // 模拟ADC输入：固定峰峰值信号（幅值8191，测试增益计算）
+    // 峰峰值=8191 - (-8191) = 16382，与DAC峰峰值一致，增益理论值=1
+    #1000;
+    adc_simulate();       // 调用任务，生成固定峰峰值ADC信号
+    
+    // 仿真运行时间：覆盖完整扫频流程（0~511频率索引）
+    #5000000;
+    $stop;  // 暂停仿真，观测扫频结果
+end
+
+// ===================== 3. 模拟ADC输入信号任务（固定峰峰值，验证增益计算） =====================
+task adc_simulate();
+    integer i;
+begin
+    for(i=0; i<1000000; i=i+1) begin
+        // 模拟±8191峰峰值信号（方波，替代正弦波，简化仿真）
+        #40;  // 每40ns翻转一次，保证每个频率周期都能采集到完整峰峰值
+        adc_data = (i%2 == 0) ? 14'sd8191 : -14'sd8191;
+    end
+end
+endtask
+
+// ===================== 4. 例化被测模块（DUT）- 直接调用你的IP核 =====================
+gain_calibration u_gain_calibration (
+    .clk_50m            (clk_50m),
+    .sys_rst_n          (sys_rst_n),
+    .calib_start        (calib_start),
+    .calib_done         (calib_done),
+    .calib_busy         (calib_busy),
+    .current_freq_index (current_freq_index),
+    .adc_data           (adc_data),
+    .dac_data           (dac_data),
+    .gain_rd_addr       (gain_rd_addr),
+    .gain_data_out      (gain_data_out)
+);
+
+// ===================== 5. 仿真观测打印（关键扫频数据实时输出） =====================
+initial begin
+    $monitor("Time = %0t | Freq_Index = %0d | NCO_Phase_Inc = %0d | Calib_Busy = %b | RAM_Wr_Addr = %0d | RAM_Wr_Data = %0d",
+             $time, 
+             u_gain_calibration.freq_index, 
+             u_gain_calibration.nco_phi_inc, 
+             calib_busy,
+             u_gain_calibration.ram_wr_addr,
+             u_gain_calibration.ram_wr_data);
+end
+
+endmodule

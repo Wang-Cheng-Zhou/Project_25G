@@ -1,0 +1,347 @@
+// ==========================================================
+// FFT峰值检测与RAM控制模块
+// 功能：1024点FFT分析、频谱峰值检测、频率计算、智能写RAM
+// 配置：时钟/采样率 204800Hz | 频率分辨率 200Hz | 14位块浮点
+// ==========================================================
+module fft_ram_ctrl (
+    input         clk_204k,          // 系统时钟 204800Hz
+    input         sys_rst_n_ext,     // 外部异步复位(低有效)
+    input  signed [13:0] adc_data,   // 14位ADC采样输入
+    output reg [31:0] freq_out,      // 输出频率(Hz)
+    output reg    result_valid,      // 频率有效标志
+
+    // RAM读写接口
+    input         ram_rd_en,         // RAM读使能
+    input  [9:0]  ram_rd_addr,       // RAM读地址
+    output signed [13:0] ram_real_out,  // RAM实部输出
+    output signed [13:0] ram_imag_out,  // RAM虚部输出
+
+    // IFFT接口
+    output reg    ram_write_allow,   // RAM写入标志
+    output reg    sys_rst_n_sync,    // 同步复位
+    output reg [5:0] fft_exp,        // FFT块浮点指数
+    output reg    fft_exp_valid      // 指数有效标志
+);
+
+// ===================== 核心参数 =====================
+localparam FFT_POINT      = 10'd1024;    // FFT点数
+localparam FFT_HALF       = 9'd511;     // 有效正频率范围
+localparam ERROR_CNT_MAX  = 4'd15;      // FFT错误复位阈值
+localparam SAMPLE_FREQ    = 32'd204800; // 采样率204800Hz
+localparam FREQ_RES       = 32'd200;    // 频率分辨率200Hz
+localparam SKIP_FRAMES    = 2'd2;       // 稳定跳帧数
+
+// ===================== FFT IP接口 =====================
+wire        fft_sink_ready;
+wire        fft_source_valid;
+wire        fft_source_sop;
+wire        fft_source_eop;
+wire signed [13:0] fft_source_real;
+wire signed [13:0] fft_source_imag;
+wire signed [5:0]  fft_source_exp;
+wire [1:0]  fft_source_error;
+
+// ===================== 控制信号 =====================
+reg sys_rst_n_sync1;
+reg [3:0] error_cnt;
+reg [1:0] frame_cnt;
+
+reg  [9:0] input_cnt;
+reg        sink_valid;
+reg        sink_sop;
+reg        sink_eop;
+
+reg [29:0] raw_amp_sq;
+reg [5:0]  fft_source_exp_d1;
+reg [57:0] current_amp_sq;
+
+reg [9:0]  output_cnt;
+reg [9:0]  output_cnt_d1;
+
+reg [57:0] max_amp_sq;
+reg [9:0]  peak_index;
+reg        peak_found;
+
+reg [9:0]  ram_wr_addr;
+reg        ram_real_wren;
+reg        ram_imag_wren;
+wire [9:0] ram_real_addr;
+wire [9:0] ram_imag_addr;
+
+reg [9:0]  last_peak_index;
+reg        ram_write_pending;
+reg [1:0]  skip_frame_cnt;
+reg        skip_current_frame;
+reg        next_skip_current_frame;
+reg        ram_writing;
+
+// ==========================================================
+// 复位同步 + FFT错误自动复位
+// ==========================================================
+always @(posedge clk_204k or negedge sys_rst_n_ext) begin
+    if (!sys_rst_n_ext) begin
+        error_cnt      <= 4'd0;
+        sys_rst_n_sync1<= 1'b0;
+        sys_rst_n_sync <= 1'b0;
+        frame_cnt      <= 2'd0;
+    end else if (fft_source_error != 2'b00) begin
+        error_cnt <= error_cnt + 1'd1;
+        if (error_cnt == ERROR_CNT_MAX) begin
+            sys_rst_n_sync1 <= 1'b0;
+            sys_rst_n_sync  <= 1'b0;
+            error_cnt       <= 4'd0;
+            frame_cnt       <= 2'd0;
+        end
+    end else begin
+        error_cnt       <= 4'd0;
+        sys_rst_n_sync1 <= 1'b1;
+        sys_rst_n_sync  <= sys_rst_n_sync1;  
+        
+        if (fft_source_eop && frame_cnt < SKIP_FRAMES) begin
+            frame_cnt <= frame_cnt + 1'd1;
+        end
+    end
+end
+
+// ==========================================================
+// FFT输入时序控制
+// ==========================================================
+always @(posedge clk_204k or negedge sys_rst_n_sync) begin
+    if (!sys_rst_n_sync) begin
+        input_cnt  <= 10'd0;
+        sink_valid <= 1'b0;
+        sink_sop   <= 1'b0;
+        sink_eop   <= 1'b0;
+    end else begin
+        sink_valid <= 1'b1;
+        if (fft_sink_ready) begin
+            input_cnt <= input_cnt + 1'd1;
+            sink_sop <= (input_cnt == 10'd0);
+            sink_eop <= (input_cnt == FFT_POINT - 1'd1);
+        end
+    end
+end
+
+// ==========================================================
+// FFT IP例化 (正向FFT)
+// ==========================================================
+fft u0 (
+	.clk          (clk_204k),       
+	.reset_n      (sys_rst_n_sync),  
+	.sink_valid   (sink_valid),      
+	.sink_ready   (fft_sink_ready),  
+	.sink_error   (2'b00),           
+	.sink_sop     (sink_sop),        
+	.sink_eop     (sink_eop),        
+	.sink_real    (adc_data),        
+	.sink_imag    (14'sd0),          
+	.inverse      (1'b0),            
+	.source_valid (fft_source_valid),
+	.source_ready (1'b1),            
+	.source_error (fft_source_error),
+	.source_sop   (fft_source_sop),  
+	.source_eop   (fft_source_eop),  
+	.source_real  (fft_source_real), 
+	.source_imag  (fft_source_imag), 
+	.source_exp   (fft_source_exp)   
+);
+
+// ==========================================================
+// 幅值平方计算 + 块浮点缩放
+// ==========================================================
+always @(posedge clk_204k or negedge sys_rst_n_sync) begin
+    if (!sys_rst_n_sync) begin
+        raw_amp_sq        <= 30'd0;
+        fft_source_exp_d1 <= 6'd0;
+        current_amp_sq    <= 58'd0;
+    end else if (fft_source_valid) begin
+        raw_amp_sq <= $signed(fft_source_real)*$signed(fft_source_real) 
+                    + $signed(fft_source_imag)*$signed(fft_source_imag);
+        fft_source_exp_d1 <= fft_source_exp;
+        current_amp_sq <= raw_amp_sq << (2 * (-$signed(fft_source_exp_d1)));
+    end
+end
+
+// ==========================================================
+// FFT输出地址计数
+// ==========================================================
+always @(posedge clk_204k or negedge sys_rst_n_sync) begin
+    if (!sys_rst_n_sync) begin
+        output_cnt <= 10'd0;
+    end else if (fft_source_valid) begin
+        output_cnt <= fft_source_sop ? 10'd0 : output_cnt + 1'd1;
+    end
+end
+
+// ==========================================================
+// 计数延时对齐
+// ==========================================================
+always @(posedge clk_204k or negedge sys_rst_n_sync) begin
+    if (!sys_rst_n_sync) begin
+        output_cnt_d1 <= 10'd0;
+    end else begin
+        output_cnt_d1 <= output_cnt;
+    end
+end
+
+// ==========================================================
+// 频谱峰值检测
+// ==========================================================
+always @(posedge clk_204k or negedge sys_rst_n_sync) begin
+    if (!sys_rst_n_sync) begin
+        max_amp_sq <= 58'd0;
+        peak_index <= 10'd0;
+        peak_found <= 1'b0;
+    end else if (fft_source_valid && frame_cnt == SKIP_FRAMES) begin
+        if (output_cnt_d1 == 10'd0) begin
+            max_amp_sq <= current_amp_sq;
+            peak_index <= 10'd0;
+            peak_found <= 1'b0;
+        end
+        else if (output_cnt_d1 <= FFT_HALF) begin
+            if (current_amp_sq > max_amp_sq) begin
+                max_amp_sq <= current_amp_sq;
+                peak_index <= output_cnt_d1;
+            end
+            peak_found <= (output_cnt_d1 == FFT_HALF);
+        end
+        else begin
+            peak_found <= 1'b0;
+        end
+    end else begin
+        peak_found <= 1'b0;
+    end
+end
+
+// ==========================================================
+// 频率计算输出
+// ==========================================================
+always @(posedge clk_204k or negedge sys_rst_n_sync) begin
+    if (!sys_rst_n_sync) begin
+        freq_out     <= 32'd0;
+        result_valid <= 1'b0;
+    end else if (peak_found) begin
+        freq_out     <= peak_index * FREQ_RES;
+        result_valid <= 1'b1;
+    end else begin
+        result_valid <= 1'b0;
+    end
+end
+
+// ==========================================================
+// 频率检测 + RAM写入控制
+// ==========================================================
+always @(posedge clk_204k or negedge sys_rst_n_sync) begin
+    if (!sys_rst_n_sync) begin
+        last_peak_index        <= 10'd0;
+        ram_write_pending      <= 1'b1;
+        skip_frame_cnt         <= SKIP_FRAMES;
+        skip_current_frame     <= 1'b1;
+        next_skip_current_frame<= 1'b1;
+        ram_writing            <= 1'b0;
+    end 
+    else if (fft_source_eop && fft_source_valid && frame_cnt == SKIP_FRAMES) begin
+        skip_current_frame <= next_skip_current_frame;
+        if (skip_frame_cnt > 2'd0) begin
+            skip_frame_cnt <= skip_frame_cnt - 1'd1;
+            next_skip_current_frame <= 1'b1;
+        end else begin
+            next_skip_current_frame <= 1'b0;
+        end
+    end
+    else if (peak_found && frame_cnt == SKIP_FRAMES && !ram_writing) begin
+        if ((last_peak_index == 10'd0) || (peak_index != last_peak_index)) begin
+            last_peak_index      <= peak_index;
+            ram_write_pending    <= 1'b1;
+            skip_frame_cnt       <= SKIP_FRAMES;
+            next_skip_current_frame <= 1'b1;
+        end
+    end
+    else if (fft_source_sop && fft_source_valid && !skip_current_frame && ram_write_pending) begin
+        ram_writing <= 1'b1;
+    end
+    else if (ram_writing && fft_source_valid && ram_wr_addr == FFT_POINT - 1'd1) begin
+        ram_write_pending <= 1'b0;
+        ram_writing       <= 1'b0;
+    end
+end
+
+// ==========================================================
+// RAM写时序控制
+// ==========================================================
+always @(posedge clk_204k or negedge sys_rst_n_sync) begin
+    if (!sys_rst_n_sync) begin
+        ram_wr_addr    <= 10'd0;
+        ram_real_wren  <= 1'b0;
+        ram_imag_wren  <= 1'b0;
+        ram_write_allow<= 1'b0;
+    end 
+    else if (fft_source_sop && fft_source_valid) begin
+        if (!skip_current_frame && ram_write_pending && !ram_writing) begin
+            ram_wr_addr    <= 10'd0;
+            ram_real_wren  <= 1'b1;
+            ram_imag_wren  <= 1'b1;
+            ram_write_allow<= 1'b1;
+        end else begin
+            ram_real_wren  <= 1'b0;
+            ram_imag_wren  <= 1'b0;
+            ram_write_allow<= 1'b0;
+        end
+    end
+    else if (ram_write_allow && fft_source_valid) begin
+        ram_wr_addr <= ram_wr_addr + 1'd1;
+        if (ram_wr_addr == FFT_POINT - 1'd1) begin
+            ram_real_wren  <= 1'b0;
+            ram_imag_wren  <= 1'b0;
+            ram_write_allow<= 1'b0;
+        end
+    end
+    else begin
+        ram_real_wren  <= 1'b0;
+        ram_imag_wren  <= 1'b0;
+    end
+end
+
+// ==========================================================
+// RAM地址仲裁 (读写互斥)
+// ==========================================================
+assign ram_real_addr = ram_rd_en ? ram_rd_addr : ram_wr_addr;
+assign ram_imag_addr = ram_rd_en ? ram_rd_addr : ram_wr_addr;
+
+// ==========================================================
+// 实部RAM例化
+// ==========================================================
+ram_fft ram_real_inst (
+    .address ( ram_real_addr ),
+    .clock   ( clk_204k ),
+    .data    ( fft_source_real ),
+    .wren    ( ram_real_wren ),
+    .q       ( ram_real_out )
+);
+
+// ==========================================================
+// 虚部RAM例化
+// ==========================================================
+ram_fft ram_imag_inst (
+    .address ( ram_imag_addr ),
+    .clock   ( clk_204k ),
+    .data    ( fft_source_imag ),
+    .wren    ( ram_imag_wren ),
+    .q       ( ram_imag_out )
+);
+
+// ==========================================================
+// FFT指数锁存
+// ==========================================================
+always @(posedge clk_204k or negedge sys_rst_n_sync) begin
+    if (!sys_rst_n_sync) begin
+        fft_exp <= 6'd0;
+        fft_exp_valid <= 1'b0;
+    end 
+    else if (fft_source_sop && fft_source_valid && !skip_current_frame && ram_write_pending && !ram_writing) begin
+        fft_exp <= fft_source_exp;
+        fft_exp_valid <= 1'b1;
+    end
+end
+
+endmodule

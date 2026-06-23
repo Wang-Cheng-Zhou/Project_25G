@@ -1,0 +1,24 @@
+# system info fft on 2026.05.25.14:03:05
+system_info:
+name,value
+DEVICE,EP4CE22F17C6
+DEVICE_FAMILY,Cyclone IV E
+GENERATION_ID,1779688964
+#
+#
+# Files generated for fft on 2026.05.25.14:03:05
+files:
+filepath,kind,attributes,module,is_top
+simulation/fft.v,VERILOG,,fft,true
+simulation/submodules/fft_fft_ii_0_1n1024cos.hex,HEX,,fft_fft_ii_0,false
+simulation/submodules/fft_fft_ii_0_1n1024sin.hex,HEX,,fft_fft_ii_0,false
+simulation/submodules/fft_fft_ii_0_2n1024cos.hex,HEX,,fft_fft_ii_0,false
+simulation/submodules/fft_fft_ii_0_2n1024sin.hex,HEX,,fft_fft_ii_0,false
+simulation/submodules/fft_fft_ii_0_3n1024cos.hex,HEX,,fft_fft_ii_0,false
+simulation/submodules/fft_fft_ii_0_3n1024sin.hex,HEX,,fft_fft_ii_0,false
+simulation/submodules/fft_fft_ii_0.vo,VERILOG,,fft_fft_ii_0,false
+#
+# Map from instance-path to kind of module
+instances:
+instancePath,module
+fft.fft_ii_0,fft_fft_ii_0

@@ -1,0 +1,146 @@
+`timescale 1ns/1ns
+// ==========================================================
+// FFT峰值检测RAM控制 仿真平台
+// 适配模块：fft_ram_ctrl
+// 仿真时钟：204.8MHz (加速运行) | 实际硬件：204800Hz
+// 测试信号：1kHz/2kHz方波(单次频率切换)
+// ==========================================================
+module fft_ram_ctrl_tb;
+
+// ===================== 仿真参数 =====================
+localparam CLK_PERIOD  = 4.8828125;   // 204.8MHz 仿真加速时钟
+localparam FFT_POINT   = 1024;        // FFT变换点数
+localparam DATA_WIDTH  = 14;          // ADC数据位宽
+localparam FREQ_RES    = 32'd200;     // 频率分辨率
+
+// ===================== 测试平台接口 =====================
+reg                        clk_204k;        // 模块时钟端口
+reg                        sys_rst_n_ext;
+reg  signed [DATA_WIDTH-1:0] adc_data;
+wire [31:0]                freq_out;
+wire                       result_valid;
+
+// ===================== RAM接口 =====================
+reg                        ram_rd_en;
+reg  [9:0]                 ram_rd_addr;
+wire signed [13:0]         ram_real_out;
+wire signed [13:0]         ram_imag_out;
+
+// ===================== FFT模块输出端口 =====================
+wire                       ram_write_allow;
+wire                       sys_rst_n_sync;
+wire signed [5:0]          fft_exp;
+wire                       fft_exp_valid;
+
+// ===================== 内部观测信号（波形调试） =====================
+wire                         fft_source_valid  = u_fft_freq.fft_source_valid;
+wire signed [5:0]            fft_source_exp    = u_fft_freq.fft_source_exp;
+wire  [9:0]                  peak_index        = u_fft_freq.peak_index;
+wire signed [13:0]           fft_source_real   = u_fft_freq.fft_source_real;
+wire signed [13:0]           fft_source_imag   = u_fft_freq.fft_source_imag;
+wire  [9:0]                  output_cnt_d1     = u_fft_freq.output_cnt_d1;
+wire        fft_sink_ready   = u_fft_freq.fft_sink_ready;
+wire        fft_source_sop   = u_fft_freq.fft_source_sop;
+wire        fft_source_eop   = u_fft_freq.fft_source_eop;
+
+wire [29:0]                  raw_amp_sq        = u_fft_freq.raw_amp_sq;
+wire [57:0]                  current_amp_sq    = u_fft_freq.current_amp_sq;
+wire [9:0]                   ram_wr_addr       = u_fft_freq.ram_wr_addr;
+wire                        ram_real_wren     = u_fft_freq.ram_real_wren;
+wire                        ram_imag_wren     = u_fft_freq.ram_imag_wren;
+
+wire  [9:0]                  last_peak_index   = u_fft_freq.last_peak_index;
+
+// ===================== 顶层模块例化（100%适配新代码） =====================
+fft_ram_ctrl u_fft_freq (
+    .clk_204k        (clk_204k),          // 绑定仿真高速时钟
+    .sys_rst_n_ext   (sys_rst_n_ext),
+    .adc_data        (adc_data),
+    .freq_out        (freq_out),
+    .result_valid    (result_valid),
+    
+    .ram_rd_en       (ram_rd_en),
+    .ram_rd_addr     (ram_rd_addr),
+    .ram_real_out    (ram_real_out),
+    .ram_imag_out    (ram_imag_out),
+
+    .ram_write_allow (ram_write_allow),
+    .sys_rst_n_sync  (sys_rst_n_sync),
+    .fft_exp         (fft_exp),
+    .fft_exp_valid   (fft_exp_valid)
+);
+
+// ===================== 204.8MHz 仿真时钟生成 =====================
+initial begin
+    clk_204k = 1'b0;
+    forever #(CLK_PERIOD/2) clk_204k = ~clk_204k;
+end
+
+// ===================== 测试流程：单次频率切换 =====================
+reg [9:0] test_index;
+initial begin
+    // 系统复位
+    sys_rst_n_ext = 1'b0;
+    adc_data      = 'd0;
+    ram_rd_en     = 1'b0;
+    ram_rd_addr   = 10'd0;
+    test_index    = 10'd5;  // 初始：1kHz 方波
+    
+    #200;
+    sys_rst_n_ext = 1'b1;  // 释放复位
+    
+    // 稳定运行 1kHz
+    #20000;
+    
+    // 单次切换：1kHz → 2kHz
+    test_index    = 10'd10;
+    $display("\n===== 频率单次切换：1kHz → 2kHz 方波 =====");
+    
+    // 运行观测
+    #80000;
+    $stop;
+end
+
+// ===================== 方波信号生成（适配仿真时钟） =====================
+localparam AMP_HIGH   = 14'sd8191;   // 14位方波高电平
+localparam AMP_LOW    = -14'sd8192;  // 14位方波低电平
+reg [31:0] cnt;
+reg [31:0] half_period;
+
+always @(posedge clk_204k or negedge sys_rst_n_ext) begin
+    if(!sys_rst_n_sync) begin
+        cnt <= 32'd0;
+        adc_data <= 14'sd0;
+        half_period <= 32'd0;
+    end
+    else begin
+        // 计算方波半周期
+        half_period = FFT_POINT / (2 * test_index);
+        cnt <= cnt + 1'b1;
+        
+        // 方波输出逻辑
+        if(cnt < half_period) begin
+            adc_data = AMP_HIGH;
+        end
+        else begin
+            adc_data = AMP_LOW;
+            // 周期结束清零
+            if(cnt >= 2 * half_period - 1) begin
+                cnt <= 32'd0;
+            end
+        end
+    end
+end
+
+// ===================== 仿真结果打印 =====================
+always @(posedge result_valid) begin
+    $display("========== FFT仿真测试(方波) ==========");
+    $display("峰值索引 = %d", peak_index);
+    $display("输出频率 = %d Hz", freq_out);
+    $display("RAM写入允许 = %b", ram_write_allow);
+    $display("RAM实部 = %d, 虚部 = %d", ram_real_out, ram_imag_out);
+    $display("FFT指数 = %d", fft_exp);
+    $display("======================================\n");
+end
+
+endmodule
