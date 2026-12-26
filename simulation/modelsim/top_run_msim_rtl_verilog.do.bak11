@@ -43,11 +43,12 @@ vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/IP_core/FFT_MULT {D:
 vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/RTL_FFT/top {D:/altera/Project_25G/RTL_FFT/top/dsp_top.v}
 vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/IP_core/ROM {D:/altera/Project_25G/IP_core/ROM/rom.v}
 vlog -vlog01compat -work work +incdir+D:/altera/Project_25G {D:/altera/Project_25G/dsp_fpga_top.v}
+vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/db {D:/altera/Project_25G/db/pll_altpll1.v}
 vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/db {D:/altera/Project_25G/db/pll_altpll.v}
 
-vlog -vlog01compat -work work +incdir+D:/altera/Project_25G {D:/altera/Project_25G/dsp_fpga_top_tb.v}
+vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/RTL_FFT/modelsim {D:/altera/Project_25G/RTL_FFT/modelsim/dsp_top_tb.v}
 
-vsim -t 1ps -L altera_ver -L lpm_ver -L sgate_ver -L altera_mf_ver -L altera_lnsim_ver -L cycloneive_ver -L rtl_work -L work -L fft_ii_0 -L nco_ii_0 -voptargs="+acc"  dsp_fpga_top_tb
+vsim -t 1ps -L altera_ver -L lpm_ver -L sgate_ver -L altera_mf_ver -L altera_lnsim_ver -L cycloneive_ver -L rtl_work -L work -L fft_ii_0 -L nco_ii_0 -voptargs="+acc"  dsp_top_tb
 
 add wave *
 view structure

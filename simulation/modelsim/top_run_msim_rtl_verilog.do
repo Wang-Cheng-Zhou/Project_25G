@@ -42,7 +42,6 @@ vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/RTL_FFT {D:/altera/P
 vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/IP_core/FFT_MULT {D:/altera/Project_25G/IP_core/FFT_MULT/mult_fft.v}
 vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/RTL_FFT/top {D:/altera/Project_25G/RTL_FFT/top/dsp_top.v}
 vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/IP_core/ROM {D:/altera/Project_25G/IP_core/ROM/rom.v}
-vlog -vlog01compat -work work +incdir+D:/altera/Project_25G {D:/altera/Project_25G/dsp_fpga_top.v}
 vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/db {D:/altera/Project_25G/db/pll_altpll.v}
 
 vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/RTL_FFT/modelsim {D:/altera/Project_25G/RTL_FFT/modelsim/dsp_top_tb.v}

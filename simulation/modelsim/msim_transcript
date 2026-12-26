@@ -45,190 +45,180 @@
 # 
 # vlog "D:/altera/Project_25G/IP_core/FFT/fft/simulation/submodules/fft_fft_ii_0.vo" -work fft_ii_0
 # Model Technology ModelSim ALTERA vlog 10.3d Compiler 2014.10 Oct  7 2014
-# Start time: 14:37:34 on Jun 04,2026
+# Start time: 19:49:34 on Dec 26,2026
 # vlog -reportprogress 300 D:/altera/Project_25G/IP_core/FFT/fft/simulation/submodules/fft_fft_ii_0.vo -work fft_ii_0 
 # -- Compiling module fft_fft_ii_0
 # 
 # Top level modules:
 # 	fft_fft_ii_0
-# End time: 14:37:34 on Jun 04,2026, Elapsed time: 0:00:00
+# End time: 19:49:35 on Dec 26,2026, Elapsed time: 0:00:01
 # Errors: 0, Warnings: 0
 # vlog "D:/altera/Project_25G/IP_core/FFT/fft/simulation/fft.v"                                    
 # Model Technology ModelSim ALTERA vlog 10.3d Compiler 2014.10 Oct  7 2014
-# Start time: 14:37:34 on Jun 04,2026
+# Start time: 19:49:35 on Dec 26,2026
 # vlog -reportprogress 300 D:/altera/Project_25G/IP_core/FFT/fft/simulation/fft.v 
 # -- Compiling module fft
 # 
 # Top level modules:
 # 	fft
-# End time: 14:37:34 on Jun 04,2026, Elapsed time: 0:00:00
+# End time: 19:49:35 on Dec 26,2026, Elapsed time: 0:00:00
 # Errors: 0, Warnings: 0
 # vlog "D:/altera/Project_25G/IP_core/NCO/nco/simulation/submodules/nco_nco_ii_0.vo" -work nco_ii_0
 # Model Technology ModelSim ALTERA vlog 10.3d Compiler 2014.10 Oct  7 2014
-# Start time: 14:37:34 on Jun 04,2026
+# Start time: 19:49:35 on Dec 26,2026
 # vlog -reportprogress 300 D:/altera/Project_25G/IP_core/NCO/nco/simulation/submodules/nco_nco_ii_0.vo -work nco_ii_0 
 # -- Compiling module nco_nco_ii_0
 # 
 # Top level modules:
 # 	nco_nco_ii_0
-# End time: 14:37:34 on Jun 04,2026, Elapsed time: 0:00:00
+# End time: 19:49:35 on Dec 26,2026, Elapsed time: 0:00:00
 # Errors: 0, Warnings: 0
 # vlog "D:/altera/Project_25G/IP_core/NCO/nco/simulation/nco.v"                                    
 # Model Technology ModelSim ALTERA vlog 10.3d Compiler 2014.10 Oct  7 2014
-# Start time: 14:37:35 on Jun 04,2026
+# Start time: 19:49:35 on Dec 26,2026
 # vlog -reportprogress 300 D:/altera/Project_25G/IP_core/NCO/nco/simulation/nco.v 
 # -- Compiling module nco
 # 
 # Top level modules:
 # 	nco
-# End time: 14:37:35 on Jun 04,2026, Elapsed time: 0:00:00
+# End time: 19:49:35 on Dec 26,2026, Elapsed time: 0:00:00
 # Errors: 0, Warnings: 0
 # 
 # vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/IP_core/PLL {D:/altera/Project_25G/IP_core/PLL/pll.v}
 # Model Technology ModelSim ALTERA vlog 10.3d Compiler 2014.10 Oct  7 2014
-# Start time: 14:37:35 on Jun 04,2026
+# Start time: 19:49:36 on Dec 26,2026
 # vlog -reportprogress 300 -vlog01compat -work work "+incdir+D:/altera/Project_25G/IP_core/PLL" D:/altera/Project_25G/IP_core/PLL/pll.v 
 # -- Compiling module pll
 # 
 # Top level modules:
 # 	pll
-# End time: 14:37:35 on Jun 04,2026, Elapsed time: 0:00:00
+# End time: 19:49:36 on Dec 26,2026, Elapsed time: 0:00:00
 # Errors: 0, Warnings: 0
 # vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/IP_core/RAM_FFT {D:/altera/Project_25G/IP_core/RAM_FFT/ram_fft.v}
 # Model Technology ModelSim ALTERA vlog 10.3d Compiler 2014.10 Oct  7 2014
-# Start time: 14:37:35 on Jun 04,2026
+# Start time: 19:49:36 on Dec 26,2026
 # vlog -reportprogress 300 -vlog01compat -work work "+incdir+D:/altera/Project_25G/IP_core/RAM_FFT" D:/altera/Project_25G/IP_core/RAM_FFT/ram_fft.v 
 # -- Compiling module ram_fft
 # 
 # Top level modules:
 # 	ram_fft
-# End time: 14:37:35 on Jun 04,2026, Elapsed time: 0:00:00
+# End time: 19:49:36 on Dec 26,2026, Elapsed time: 0:00:00
 # Errors: 0, Warnings: 0
 # vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/RTL_FFT {D:/altera/Project_25G/RTL_FFT/fft_ram_ctrl.v}
 # Model Technology ModelSim ALTERA vlog 10.3d Compiler 2014.10 Oct  7 2014
-# Start time: 14:37:35 on Jun 04,2026
+# Start time: 19:49:36 on Dec 26,2026
 # vlog -reportprogress 300 -vlog01compat -work work "+incdir+D:/altera/Project_25G/RTL_FFT" D:/altera/Project_25G/RTL_FFT/fft_ram_ctrl.v 
 # -- Compiling module fft_ram_ctrl
 # 
 # Top level modules:
 # 	fft_ram_ctrl
-# End time: 14:37:35 on Jun 04,2026, Elapsed time: 0:00:00
+# End time: 19:49:36 on Dec 26,2026, Elapsed time: 0:00:00
 # Errors: 0, Warnings: 0
 # vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/IP_core/MULT {D:/altera/Project_25G/IP_core/MULT/mult.v}
 # Model Technology ModelSim ALTERA vlog 10.3d Compiler 2014.10 Oct  7 2014
-# Start time: 14:37:35 on Jun 04,2026
+# Start time: 19:49:36 on Dec 26,2026
 # vlog -reportprogress 300 -vlog01compat -work work "+incdir+D:/altera/Project_25G/IP_core/MULT" D:/altera/Project_25G/IP_core/MULT/mult.v 
 # -- Compiling module mult
 # 
 # Top level modules:
 # 	mult
-# End time: 14:37:35 on Jun 04,2026, Elapsed time: 0:00:00
+# End time: 19:49:37 on Dec 26,2026, Elapsed time: 0:00:01
 # Errors: 0, Warnings: 0
 # vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/RTL_FFT {D:/altera/Project_25G/RTL_FFT/freq_domain_gain.v}
 # Model Technology ModelSim ALTERA vlog 10.3d Compiler 2014.10 Oct  7 2014
-# Start time: 14:37:35 on Jun 04,2026
+# Start time: 19:49:37 on Dec 26,2026
 # vlog -reportprogress 300 -vlog01compat -work work "+incdir+D:/altera/Project_25G/RTL_FFT" D:/altera/Project_25G/RTL_FFT/freq_domain_gain.v 
 # -- Compiling module freq_domain_gain
 # 
 # Top level modules:
 # 	freq_domain_gain
-# End time: 14:37:35 on Jun 04,2026, Elapsed time: 0:00:00
+# End time: 19:49:37 on Dec 26,2026, Elapsed time: 0:00:00
 # Errors: 0, Warnings: 0
 # vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/RTL_FFT {D:/altera/Project_25G/RTL_FFT/ifft_reader.v}
 # Model Technology ModelSim ALTERA vlog 10.3d Compiler 2014.10 Oct  7 2014
-# Start time: 14:37:35 on Jun 04,2026
+# Start time: 19:49:37 on Dec 26,2026
 # vlog -reportprogress 300 -vlog01compat -work work "+incdir+D:/altera/Project_25G/RTL_FFT" D:/altera/Project_25G/RTL_FFT/ifft_reader.v 
 # -- Compiling module ifft_reader
 # 
 # Top level modules:
 # 	ifft_reader
-# End time: 14:37:35 on Jun 04,2026, Elapsed time: 0:00:00
+# End time: 19:49:37 on Dec 26,2026, Elapsed time: 0:00:00
 # Errors: 0, Warnings: 0
 # vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/IP_core/RAM_IFFT {D:/altera/Project_25G/IP_core/RAM_IFFT/ram_ifft.v}
 # Model Technology ModelSim ALTERA vlog 10.3d Compiler 2014.10 Oct  7 2014
-# Start time: 14:37:35 on Jun 04,2026
+# Start time: 19:49:37 on Dec 26,2026
 # vlog -reportprogress 300 -vlog01compat -work work "+incdir+D:/altera/Project_25G/IP_core/RAM_IFFT" D:/altera/Project_25G/IP_core/RAM_IFFT/ram_ifft.v 
 # -- Compiling module ram_ifft
 # 
 # Top level modules:
 # 	ram_ifft
-# End time: 14:37:35 on Jun 04,2026, Elapsed time: 0:00:00
+# End time: 19:49:37 on Dec 26,2026, Elapsed time: 0:00:00
 # Errors: 0, Warnings: 0
 # vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/RTL_FFT {D:/altera/Project_25G/RTL_FFT/ifft_ram_loop.v}
 # Model Technology ModelSim ALTERA vlog 10.3d Compiler 2014.10 Oct  7 2014
-# Start time: 14:37:35 on Jun 04,2026
+# Start time: 19:49:38 on Dec 26,2026
 # vlog -reportprogress 300 -vlog01compat -work work "+incdir+D:/altera/Project_25G/RTL_FFT" D:/altera/Project_25G/RTL_FFT/ifft_ram_loop.v 
 # -- Compiling module ifft_ram_loop
 # 
 # Top level modules:
 # 	ifft_ram_loop
-# End time: 14:37:35 on Jun 04,2026, Elapsed time: 0:00:00
+# End time: 19:49:38 on Dec 26,2026, Elapsed time: 0:00:00
 # Errors: 0, Warnings: 0
 # vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/IP_core/FFT_MULT {D:/altera/Project_25G/IP_core/FFT_MULT/mult_fft.v}
 # Model Technology ModelSim ALTERA vlog 10.3d Compiler 2014.10 Oct  7 2014
-# Start time: 14:37:35 on Jun 04,2026
+# Start time: 19:49:38 on Dec 26,2026
 # vlog -reportprogress 300 -vlog01compat -work work "+incdir+D:/altera/Project_25G/IP_core/FFT_MULT" D:/altera/Project_25G/IP_core/FFT_MULT/mult_fft.v 
 # -- Compiling module mult_fft
 # 
 # Top level modules:
 # 	mult_fft
-# End time: 14:37:35 on Jun 04,2026, Elapsed time: 0:00:00
+# End time: 19:49:38 on Dec 26,2026, Elapsed time: 0:00:00
 # Errors: 0, Warnings: 0
 # vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/RTL_FFT/top {D:/altera/Project_25G/RTL_FFT/top/dsp_top.v}
 # Model Technology ModelSim ALTERA vlog 10.3d Compiler 2014.10 Oct  7 2014
-# Start time: 14:37:35 on Jun 04,2026
+# Start time: 19:49:38 on Dec 26,2026
 # vlog -reportprogress 300 -vlog01compat -work work "+incdir+D:/altera/Project_25G/RTL_FFT/top" D:/altera/Project_25G/RTL_FFT/top/dsp_top.v 
 # -- Compiling module dsp_top
 # 
 # Top level modules:
 # 	dsp_top
-# End time: 14:37:35 on Jun 04,2026, Elapsed time: 0:00:00
+# End time: 19:49:38 on Dec 26,2026, Elapsed time: 0:00:00
 # Errors: 0, Warnings: 0
 # vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/IP_core/ROM {D:/altera/Project_25G/IP_core/ROM/rom.v}
 # Model Technology ModelSim ALTERA vlog 10.3d Compiler 2014.10 Oct  7 2014
-# Start time: 14:37:36 on Jun 04,2026
+# Start time: 19:49:39 on Dec 26,2026
 # vlog -reportprogress 300 -vlog01compat -work work "+incdir+D:/altera/Project_25G/IP_core/ROM" D:/altera/Project_25G/IP_core/ROM/rom.v 
 # -- Compiling module rom
 # 
 # Top level modules:
 # 	rom
-# End time: 14:37:36 on Jun 04,2026, Elapsed time: 0:00:00
-# Errors: 0, Warnings: 0
-# vlog -vlog01compat -work work +incdir+D:/altera/Project_25G {D:/altera/Project_25G/dsp_fpga_top.v}
-# Model Technology ModelSim ALTERA vlog 10.3d Compiler 2014.10 Oct  7 2014
-# Start time: 14:37:36 on Jun 04,2026
-# vlog -reportprogress 300 -vlog01compat -work work "+incdir+D:/altera/Project_25G" D:/altera/Project_25G/dsp_fpga_top.v 
-# -- Compiling module dsp_fpga_top
-# 
-# Top level modules:
-# 	dsp_fpga_top
-# End time: 14:37:36 on Jun 04,2026, Elapsed time: 0:00:00
+# End time: 19:49:39 on Dec 26,2026, Elapsed time: 0:00:00
 # Errors: 0, Warnings: 0
 # vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/db {D:/altera/Project_25G/db/pll_altpll.v}
 # Model Technology ModelSim ALTERA vlog 10.3d Compiler 2014.10 Oct  7 2014
-# Start time: 14:37:36 on Jun 04,2026
+# Start time: 19:49:39 on Dec 26,2026
 # vlog -reportprogress 300 -vlog01compat -work work "+incdir+D:/altera/Project_25G/db" D:/altera/Project_25G/db/pll_altpll.v 
 # -- Compiling module pll_altpll
 # 
 # Top level modules:
 # 	pll_altpll
-# End time: 14:37:36 on Jun 04,2026, Elapsed time: 0:00:00
+# End time: 19:49:39 on Dec 26,2026, Elapsed time: 0:00:00
 # Errors: 0, Warnings: 0
 # 
 # vlog -vlog01compat -work work +incdir+D:/altera/Project_25G/RTL_FFT/modelsim {D:/altera/Project_25G/RTL_FFT/modelsim/dsp_top_tb.v}
 # Model Technology ModelSim ALTERA vlog 10.3d Compiler 2014.10 Oct  7 2014
-# Start time: 14:37:36 on Jun 04,2026
+# Start time: 19:49:39 on Dec 26,2026
 # vlog -reportprogress 300 -vlog01compat -work work "+incdir+D:/altera/Project_25G/RTL_FFT/modelsim" D:/altera/Project_25G/RTL_FFT/modelsim/dsp_top_tb.v 
 # -- Compiling module dsp_top_tb
 # 
 # Top level modules:
 # 	dsp_top_tb
-# End time: 14:37:36 on Jun 04,2026, Elapsed time: 0:00:00
+# End time: 19:49:39 on Dec 26,2026, Elapsed time: 0:00:00
 # Errors: 0, Warnings: 0
 # 
 # vsim -t 1ps -L altera_ver -L lpm_ver -L sgate_ver -L altera_mf_ver -L altera_lnsim_ver -L cycloneive_ver -L rtl_work -L work -L fft_ii_0 -L nco_ii_0 -voptargs="+acc"  dsp_top_tb
 # vsim -gui "+altera" -l msim_transcript -do "top_run_msim_rtl_verilog.do" 
-# Start time: 14:37:36 on Jun 04,2026
+# Start time: 19:49:39 on Dec 26,2026
 # Loading work.dsp_top_tb
 # Loading work.dsp_top
 # Loading work.fft_ram_ctrl
@@ -274,92 +264,7 @@
 # run -all
 # ===== 系统复位完成 =====
 # ===== ROM已预加载增益系数，开始FFT+IFFT测试 =====
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：   5  | 输出频率：      1000 Hz
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：   5  | 输出频率：      1000 Hz
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：   5  | 输出频率：      1000 Hz
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：   5  | 输出频率：      1000 Hz
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：   5  | 输出频率：      1000 Hz
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：   5  | 输出频率：      1000 Hz
-# 
-# ========== 频域增益校正完成 ==========
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：   5  | 输出频率：      1000 Hz
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：   5  | 输出频率：      1000 Hz
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：   5  | 输出频率：      1000 Hz
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：   5  | 输出频率：      1000 Hz
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：   5  | 输出频率：      1000 Hz
-# 
-# ===== 频率切换：1kHz → 3.4kHz =====
-# 
-# ========== IFFT逆变换完成 ==========
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：   5  | 输出频率：      1000 Hz
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：   5  | 输出频率：      1000 Hz
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：  50  | 输出频率：     10000 Hz
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：  50  | 输出频率：     10000 Hz
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：  50  | 输出频率：     10000 Hz
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：  50  | 输出频率：     10000 Hz
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：  50  | 输出频率：     10000 Hz
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：  50  | 输出频率：     10000 Hz
-# 
-# ========== 频域增益校正完成 ==========
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：  50  | 输出频率：     10000 Hz
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：  50  | 输出频率：     10000 Hz
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：  50  | 输出频率：     10000 Hz
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：  50  | 输出频率：     10000 Hz
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：  50  | 输出频率：     10000 Hz
-# 
-# ========== IFFT逆变换完成 ==========
-# 
-# ========== FFT检测结果 ==========
-# 峰值索引：  50  | 输出频率：     10000 Hz
 # Break key hit
 # Simulation stop requested.
-# End time: 15:19:08 on Jun 04,2026, Elapsed time: 0:41:32
+# End time: 19:51:16 on Dec 26,2026, Elapsed time: 0:01:37
 # Errors: 0, Warnings: 3
